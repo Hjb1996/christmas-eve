@@ -1,0 +1,13 @@
+# Replace this hostname and path before use.
+love.example.com {
+  root * /srv/christmas/release-REPLACE_WITH_ID
+  encode zstd gzip
+  header {
+    Cache-Control "private, no-store"
+    X-Content-Type-Options nosniff
+    Referrer-Policy no-referrer
+    X-Robots-Tag "noindex, nofollow"
+    Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+  }
+  file_server
+}

@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#0c0e22" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Merry Christmas · 给你的圣诞礼物</title>
+  </head>
+  <body data-mode="cover">
+    <svg xmlns="http://www.w3.org/2000/svg" class="defs" aria-hidden="true">
+      <defs>
+        <symbol id="snowflake" viewBox="0 0 32 32">
+          <path id="spoke" d="M16 1v15m-4-12 4 4 4-4m-8 6 4 3 4-3" />
+          <use href="#spoke" transform="rotate(60 16 16)" />
+          <use href="#spoke" transform="rotate(120 16 16)" />
+          <use href="#spoke" transform="rotate(180 16 16)" />
+          <use href="#spoke" transform="rotate(240 16 16)" />
+          <use href="#spoke" transform="rotate(300 16 16)" />
+        </symbol>
+        <symbol id="music" viewBox="0 0 24 24">
+          <path d="M9 17V6l12-3v12M9 10l12-3" />
+          <ellipse cx="6" cy="18" rx="3" ry="2.5" />
+          <ellipse cx="18" cy="16" rx="3" ry="2.5" />
+        </symbol>
+        <symbol id="present" viewBox="0 0 24 24">
+          <path
+            d="M4 11v10h16V11M2 7.5h20V11H2zM12 8v13M12 7C12 4 8 0 6 3S8 8 12 7C12 4 16 0 18 3s-2 5-6 4Z"
+          />
+        </symbol>
+        <symbol id="grid" viewBox="0 0 24 24">
+          <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" />
+        </symbol>
+        <symbol id="back" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7" /></symbol>
+        <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19" /></symbol>
+        <symbol id="arrow" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></symbol>
+        <symbol id="mail" viewBox="0 0 24 24">
+          <rect x="2" y="5" width="20" height="14" rx="2" />
+          <path d="m3 6 9 7 9-7" />
+        </symbol>
+      </defs>
+    </svg>
+    <canvas id="night" aria-hidden="true"></canvas>
+    <canvas id="snow" aria-hidden="true"></canvas>
+    <main>
+      <header>
+        <div class="brand">
+          <svg><use href="#snowflake" /></svg>Christmas Eve
+        </div>
+        <button id="sound" class="glass" aria-pressed="false" aria-label="播放音乐">
+          <svg><use href="#music" /></svg><span id="sound-label">音乐关</span>
+        </button>
+      </header>
+      <div id="anchor" aria-hidden="true"></div>
+      <div id="stage">
+        <canvas id="tree" aria-hidden="true"></canvas>
+        <div id="ornaments"></div>
+        <button id="boxes" aria-label="拆开圣诞礼物"></button>
+      </div>
+      <section id="cover">
+        <div class="date"><i></i><time>2026.12.24</time><i></i></div>
+        <h1><span>Merry</span> <span>Christmas</span></h1>
+        <div id="invitation">
+          <p id="salute">圣诞快乐！</p>
+          <p id="tagline">从今年的相册里，挑了九张照片</p>
+          <button id="start" class="primary">
+            <svg><use href="#present" /></svg><span>拆开礼物</span>
+          </button>
+          <p id="warning" role="alert"></p>
+        </div>
+      </section>
+      <div id="intro" hidden>
+        <pre></pre>
+        <button id="skip" class="glass">跳过动画</button>
+      </div>
+      <section id="collection" hidden>
+        <div class="info">
+          <h2 id="album-title">Happy Holidays</h2>
+          <p id="hint">滑动旋转圣诞树，轻点照片球</p>
+          <div id="count" aria-live="polite"></div>
+        </div>
+        <div id="controls">
+          <button id="view" class="glass">
+            <svg><use href="#grid" /></svg><span>展开回忆</span>
+          </button>
+          <button id="letter" class="primary" hidden>
+            <svg><use href="#mail" /></svg>打开贺卡
+          </button>
+        </div>
+      </section>
+      <section id="wall" aria-label="九张回忆" hidden></section>
+      <section id="final" hidden>
+        <div class="paper">
+          <h2>Happy New Year</h2>
+          <div id="note"></div>
+          <div class="actions">
+            <button id="again" class="glass">再看一次</button
+            ><button id="return" class="glass">回到相册</button>
+          </div>
+        </div>
+      </section>
+    </main>
+    <dialog id="viewer" aria-label="回忆相册">
+      <div class="bar">
+        <span id="number"></span
+        ><button class="glass icon" id="exit" aria-label="关闭相册">
+          <svg><use href="#close" /></svg>
+        </button>
+      </div>
+      <img id="photo" alt="" draggable="false" />
+      <div class="caption">
+        <button class="glass icon" id="prev" aria-label="上一张">
+          <svg><use href="#arrow" /></svg>
+        </button>
+        <div>
+          <time id="when"></time>
+          <p id="words"></p>
+        </div>
+        <button class="glass icon" id="next" aria-label="下一张">
+          <svg><use href="#arrow" /></svg>
+        </button>
+      </div>
+      <button id="read" class="primary" hidden>
+        <svg><use href="#mail" /></svg>打开贺卡
+      </button>
+    </dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
