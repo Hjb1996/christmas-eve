@@ -50,10 +50,7 @@ void main(){
   vec2 pt=abs(gl_PointCoord*2.-1.);
   float d=length(pt);
   float power=1.-smoothstep(.05,1.,d);
-  if(kind>.5&&kind<1.5){
-    float rays=max(0.,1.-min(pt.x,pt.y)*23.)*max(0.,1.-d);
-    power=pow(power,4.)*.75+rays+max(.0,1.-d*7.);
-  }else if(kind>1.5&&kind<2.5)power=pow(power,2.4);
+  if(kind>1.5&&kind<2.5)power=pow(power,2.4);
   gl_FragColor=vec4(color,alpha*power);
 }`
 export function makeTree(canvas: HTMLCanvasElement) {
@@ -157,8 +154,9 @@ export function makeTree(canvas: HTMLCanvasElement) {
           o * (0.72 + 0.27 * Math.cos(t * 2 + ph * 56)) * (1 - m * 0.7) * state.light
         )
         if (k === 1) {
-          ctx.fillRect(u - rad, v, rad * 2, 0.8)
-          ctx.fillRect(u, v - rad, 0.8, rad * 2)
+          ctx.beginPath()
+          ctx.arc(u, v, rad * 0.75, 0, Math.PI * 2)
+          ctx.fill()
         } else if (k === 2) {
           ctx.globalAlpha *= 0.13
           ctx.beginPath()

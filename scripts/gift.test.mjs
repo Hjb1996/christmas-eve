@@ -27,7 +27,8 @@ test('Private build checks exactly nine slots and shields both metadata and imag
   const data = JSON.parse(await readFile('messages.example.json', 'utf8'))
   data.to = '测试昵称_仅存在于密文内'
   await writeFile(join(folder, 'messages.json'), JSON.stringify(data))
-  const html = '<html><head></head></html>'
+  const html =
+    '<html><head></head><body><template id="samples">\n<img src="demo-only"/>\n</template></body></html>'
   for (let i = 1; i <= 9; i++) {
     if (i === 9) await assert.rejects(personalize(dir, html), /09/)
     await sharp({
@@ -42,6 +43,7 @@ test('Private build checks exactly nine slots and shields both metadata and imag
   const result = await readFile(join(dir, 'dist', 'index.html'), 'utf8')
   const file = await readFile(join(dir, 'dist', 'memories-' + id + '.bin'))
   assert.ok(result.includes(id) && !result.includes(secret) && !result.includes(data.to))
+  assert.ok(!result.includes('demo-only'))
   assert.ok(!file.includes(data.to))
   const decoded = await unlock(file, Buffer.from(secret, 'hex'))
   assert.equal(decoded.to, data.to)

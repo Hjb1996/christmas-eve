@@ -1,0 +1,93 @@
+#finale {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+body[data-mode='rain'] header {
+  visibility: hidden;
+}
+body[data-mode='rain'] #finale {
+  z-index: 1;
+}
+.memory-flake {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--flake-size);
+  height: var(--flake-size);
+  will-change: transform;
+  contain: layout style;
+}
+.memory-flake .filigree {
+  filter: drop-shadow(0 0 1px #ffacbc) drop-shadow(0 0 4px #ff607b9c);
+}
+#skip-rain {
+  position: absolute;
+  bottom: var(--safe);
+  right: 4%;
+  font-size: 13px;
+  padding: 0 14px;
+  min-height: 36px;
+  gap: 5px;
+  border-color: #ffe4ce38;
+}
+#skip-rain svg {
+  width: 15px;
+  height: 15px;
+}
+/* At the end the anchor measures the whole orbit, including the frames. */
+body[data-mode='letter'] #anchor {
+  bottom: auto;
+  top: 51%;
+  left: 72%;
+  height: min(48vw, 80dvh);
+  transform: translateY(-50%);
+}
+@media (min-aspect-ratio: 1/1) {
+  #final {
+    width: 48%;
+    left: 1%;
+  }
+  .paper {
+    width: min(94%, 560px);
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  body[data-mode='letter'] #anchor {
+    left: 50%;
+    top: 31.7%;
+    height: min(94vw, 46dvh);
+  }
+  #final {
+    width: 100%;
+    left: 0;
+    background: linear-gradient(transparent 50%, #100c2540 65%, #09091aa8);
+  }
+  .paper {
+    margin-bottom: max(2.4dvh, env(safe-area-inset-bottom));
+    height: calc(44.5dvh - max(2.4dvh, env(safe-area-inset-bottom)));
+    max-height: none;
+  }
+  .paper h2 {
+    font-size: min(11vw, 5.35dvh);
+    margin-bottom: 1dvh;
+  }
+  #note {
+    line-height: 1.65;
+    font-size: clamp(14px, 2.05dvh, 18px);
+  }
+  .paper .actions {
+    padding-top: 1dvh;
+  }
+}
+@media (max-height: 630px) and (max-aspect-ratio: 1/1) {
+  .paper .actions .glass {
+    min-height: 36px;
+    font-size: 13px;
+  }
+  #note {
+    line-height: 1.5;
+    font-size: 13px;
+  }
+}

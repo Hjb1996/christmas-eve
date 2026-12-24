@@ -80,6 +80,7 @@ def build(root, dest, rotate=False):
     tag = hashlib.sha256(payload).hexdigest()[:16]
     name = f"memories-{tag}.bin"
     template = (root / "Preview.html").read_text("utf-8")
+    template = re.sub(r'<template id="samples">.*?</template>', '', template, flags=re.S)
     if '<head>' not in template or 'name="gift-file"' in template:
         raise ValueError("请用仓库内的公开 Preview.html 模板。")
     html = template.replace("<head>", f'<head>\n<meta name="gift-file" content="{name}">', 1)

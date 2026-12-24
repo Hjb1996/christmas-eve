@@ -7,7 +7,7 @@ fail() { printf '%s\n' "$*" >&2; exit 1; }
 usage() {
   cat <<'HELP'
 bash deploy.sh [your.domain.com]   初次部署或换照片，之后可省略域名
-bash deploy.sh --update            从 GitHub 快进更新，随后重新部署
+bash deploy.sh --update [域名]     从 GitHub 快进更新并部署，首次需提供域名
 bash deploy.sh --check             仅在本地试打包，不改系统、不联网
 bash deploy.sh --rollback          切回上一版
 bash deploy.sh --rotate-key        更换分享密钥，重新发布
@@ -24,7 +24,10 @@ case "${1:-}" in
     git diff --quiet && git diff --cached --quiet || fail "检测到本地代码改动，请先保存后再更新。"
     git pull --ff-only
     exec bash ./deploy.sh "$@" ;;
-  --link) cat private/share.txt; exit 0 ;;
+  --link)
+    [[ -s private/share.txt ]] || fail "尚无分享链接。请先用 bash deploy.sh 域名 完成部署。"
+    cat private/share.txt
+    exit 0 ;;
 esac
 action=deploy
 case "${1:-}" in
@@ -50,7 +53,9 @@ build_site(){
   [[ $tag =~ ^[a-f0-9]{16}$ ]] || fail "打包结果异常。"
 }
 if [[ $action == --check ]]; then
-  python=python3
+  python=/usr/bin/python3
+  "$python" -c 'import PIL, cryptography' 2>/dev/null ||
+    fail "试打包缺少依赖。请运行 sudo apt-get update && sudo apt-get install -y python3-pil python3-cryptography，或直接运行正式部署命令自动安装。"
   build_site
   printf '已验证九张照片和文案。仅试打包，未发布。\n'
   exit 0
@@ -149,5 +154,6 @@ printf '%s\n' "$tag" >private/current
 printf '%s\n' "$domain" >private/domain
 install -m 600 "private/$tag.key" private/current.key
 printf 'https://%s/#%s\n' "$domain" "$(<private/current.key)" >private/share.txt
-printf '上线完成，完整链接已写入 private/share.txt。请勿公开链接或截图。\n'
+printf '本机 HTTPS 验证通过。完整链接保存在 private/share.txt，可运行 bash deploy.sh --link 找回。\n'
+printf '微信单独发送整行链接，保留 # 后的全部内容。先发给自己，用手机流量测试。请勿公开链接或截图。\n'
 if [[ -t 1 ]]; then cat private/share.txt; fi

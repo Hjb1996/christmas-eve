@@ -2,16 +2,24 @@
 
 ## 香港 Ubuntu 实例一键部署
 
-仓库默认名为 `christmas-eve`。仓库中的 Preview.html 是包含字体、插画、音乐和前端程序的公开示例，Linux 脚本直接用它生成私密版。服务器不需要 Node、Docker 或数据库。
+已有仓库和照片时，先完成下方第 1 步的域名解析和端口设置。在香港服务器执行以下命令，把 `gift.example.com` 换成已解析的域名。第一次运行后会记住域名，后续只需在项目目录执行 `bash deploy.sh --update`。
+
+```bash
+cd ~/christmas-eve
+getent ahostsv4 gift.example.com  # 检查是否指向本机的公网 IPv4
+bash deploy.sh --update gift.example.com
+```
+
+`--update` 会执行 `git pull --ff-only` 并运行新版本部署脚本。只执行 `git pull` 不会切换网站。脚本从仓库里的 Preview.html 生成私密版并剔除示例照片。服务器不需要 Node、Docker 或数据库。
 
 1. 先把你拥有的域名（例如 gift.example.com）的 A 记录指向香港实例公网 IPv4。若配置了 AAAA，也应指向可用的本机 IPv6。放行公网 TCP 80 和 443，SSH 只向自己的管理地址开放。裸 IP 的 HTTP 页面无法提供这个项目需要的 Web Crypto 环境。
-2. 用同一个拥有 sudo 权限的账户在服务器的家目录操作。已有 Git 时可以跳过安装。私有仓库推荐给服务器配置只读部署密钥，在 GitHub 仓库 Settings → Deploy keys 添加服务器的 SSH 公钥，不要勾选写权限。也可以把源码包通过 SFTP 传到服务器再解压。
+2. 用同一个拥有 sudo 权限的普通账户在服务器的家目录操作。公开仓库用 HTTPS 拉取，无需 GitHub 登录或部署密钥。已有仓库时跳过克隆步骤。
 3. 在项目的 **photos/** 下放九张图，命名为 **1.jpg、2.jpg、…、9.jpg**。支持 1.jgp 笔误、01.jpg 旧命名和 jpeg、png、webp，不允许重复编号。只有 .gitkeep 时请直接把九张图放进去。可选复制 messages.example.json 为 private/messages.json 自定义称呼、九段图注和贺卡，默认已经配好圣诞和新年祝福。
 4. 首次执行时输入已解析的域名。请使用你自己的域名替换示例值。
 
 ```bash
 sudo apt-get update && sudo apt-get install -y git
-git clone git@github.com:Hjb1996/christmas-eve.git
+git clone https://github.com/Hjb1996/christmas-eve.git
 cd christmas-eve
 # 用 SFTP 把九张图片上传到这里的 photos/ 后执行
 bash deploy.sh gift.example.com
@@ -19,7 +27,11 @@ bash deploy.sh gift.example.com
 
 也可以直接运行 `bash deploy.sh`，首次交互输入域名，之后会记住它。建议使用 Ubuntu 24.04 或 26.04 的干净实例。脚本按需安装 Caddy、Python 图片和加密库。它不会升级整个系统或开放防火墙。已有 Nginx、Apache 或其他服务占用 80/443 时应先处理冲突。
 
-运行后复制终端输出的完整 HTTPS 链接，含 # 后的内容。也可用 `bash deploy.sh --link` 找回。完整链接相当于钥匙，不要发到公开聊天、工单或截图中。上线后请自己在微信的 Wi-Fi 和手机流量环境分别试一次，检查 # 片段是否保留。
+### 微信分享
+
+1. 等待 HTTPS 检查通过。在项目目录运行 `bash deploy.sh --link`，只输出一行完整链接。格式为 `https://gift.example.com/#…`。单独打开域名无法解密照片。
+2. 复制整行到微信文件传输助手，单独发送，保留 `#` 和后面的 64 个字符。用手机流量点开确认照片、动画和结尾正常。若微信截断了链接，复制整行到手机浏览器再试。
+3. 把同一条完整链接私发给收件人。拿到链接的人都能看照片，请勿公开链接或截图。保持域名和 `private/current.key` 不变，常规更新后原链接仍可用。
 
 | 需求 | 在项目目录运行 |
 | --- | --- |
@@ -38,13 +50,17 @@ bash deploy.sh gift.example.com
 
 ## 本地预览
 
-直接双击 **Preview.html** 可以离线查看示例。开发入口 `index.html` 需要 Vite，不能直接双击。示例包含 9 张原创冬日插画、示例贺卡和浏览器合成的音乐盒旋律。所有字体、代码和图片均在本地，没有分析脚本、账号或相机请求。
+直接双击 **Preview.html** 可以离线查看示例。开发入口 `index.html` 需要 Vite，不能直接双击。预览使用 9 张 AI 生成的虚构成年人物冬日照片，私密打包时会自动移除。所有字体、代码和图片均在本地，没有分析脚本、账号或相机请求。
 
 ## 体验流程
 
-点礼盒或「拆开礼物」，等待约 6 秒或跳过动画。拖动树，点亮照片球。也可以点「展开回忆」查看九宫格。在照片上左右滑动、按方向键或点箭头，按 Esc 或右上角关闭。看过 9 张不同的照片就可以打开贺卡。点贺卡正文可直接显示全文。再看一次保留已读进度。
+点礼盒或「拆开礼物」，等待约 6 秒或跳过开场。树上的 9 张缩略图会依次亮起。流星飞行约 1.9 秒，在左侧绽放成礼花，随后粉金色雪花相框展开。每张照片完整停留 2 秒。最后 9 张照片会化成流星雨，每张照片宽度为树上缩略图的两倍。约 6 秒后，照片围绕粒子爱心逆时针转动，祝福逐字出现。
 
-已读编号仅存在当前浏览器的 localStorage，无法存储时仅在本次打开期间生效。每次生成新的私密版都会重新计数。右上角可切换音乐。系统启用减少动态效果时会跳过开场并减少动态。
+在示例页面的网址末尾加上 `?preview=finale` 可以从第 9 张开始预览结尾动画。此入口只对示例版生效。正式版会按系统的减少动态效果设置跳过流星雨，保留静态环形相框。点「播放流星」可启用全部动画。
+
+点树上的缩略图可以重看该张的流星与礼花，左右箭头则直接切换照片。两种操作都会停在选中的照片上，点播放键继续。点大照片可以放大，点九宫格按钮查看全部照片。在大图上可以左右滑动，按 Esc 或点右上角关闭。看过 9 张不同的照片后可以手动查看祝福。点贺卡正文可直接显示全文。再看一次保留已读进度。
+
+已读编号仅存在当前浏览器的 localStorage，无法存储时仅在本次打开期间生效。每次生成新的私密版都会重新计数。右上角「选音乐」可选择本机音频循环播放，刷新后需重新选择。文件不会上传，也不会随链接分享。系统启用减少动态效果时默认跳过开场、流星和礼花，此时可点「播放流星」从第一张开始观看完整的照片动画。
 
 ## 在私人电脑上开发
 
@@ -55,7 +71,7 @@ pnpm install --frozen-lockfile
 pnpm run dev
 ```
 
-也可使用安装 Node.js 时附带的 npm，依次运行 `npm install`、`npm run dev`。锁文件对应 pnpm。开发模式只使用插画，避免意外展示私人照片。开发服务仅绑定本机，勿把项目根目录作为静态网站。
+也可使用安装 Node.js 时附带的 npm，依次运行 `npm install`、`npm run dev`。锁文件对应 pnpm。开发模式只使用示例照，避免意外展示私人照片。开发服务仅绑定本机，勿把项目根目录作为静态网站。
 
 ## 可选的 Windows 本地私密构建（与上述 Linux 部署二选一）
 
@@ -84,7 +100,9 @@ Windows 本地构建每次会生成一组新的文件，例如 `dist/memories-<�
 | src/main.ts | 页面切换、动画时间线、拖动、相册、已读和信件 |
 | src/points.ts、src/tree.ts | 粒子造型、三维旋转、着色器、Canvas 降级 |
 | src/night.ts、src/gift.ts | 雪夜森林和礼物盒 |
-| src/demo.ts、src/music.ts | 九张示例插画、原创合成旋律 |
+| src/demo.ts、src/sample、src/music.ts | 虚构人物示例照、本地音频选择 |
+| src/sequence.mjs、src/meteor.ts、src/snow-frame.svg | 按顺序播放、流星动画和雪花相框 |
+| src/finale.ts、src/motion.mjs、src/finale.css | 结尾的流星雨、爱心环绕、手机和桌面布局 |
 | src/style.css | 电脑与手机布局 |
 | src/vault.mjs、scripts/personalize.mjs | 浏览器解密、本地压缩和加密 |
 | scripts/pack.mjs | 生成离线示例与部署文件 |
@@ -104,4 +122,4 @@ Windows 本地构建每次会生成一组新的文件，例如 `dist/memories-<�
 
 ## 验证
 
-运行 `pnpm run test` 进行加密及照片处理自测。在带 Caddy、Pillow 和 cryptography 的 Ubuntu 上运行 `python3 scripts/test-deploy.py` 可在临时目录模拟发布、换图、回滚及错误恢复，网络和系统服务调用均被模拟。运行 `pnpm run build` 同时进行 TypeScript 类型检查。演示站点约 700 KB，实际私密版另加密文体积。字体和引擎的授权说明在 dist/NOTICE.txt。
+运行 `pnpm run test` 进行加密、照片处理和动画自测。在带 Git、Caddy、Pillow 和 cryptography 的 Ubuntu 上运行 `python3 scripts/test-deploy.py` 可在临时目录模拟发布、更新、换图、回滚及错误恢复，网络和系统服务调用均被模拟。运行 `pnpm run build` 同时进行 TypeScript 类型检查。离线示例约 1 MB，私密版页面约 700 KB，另加密文体积。字体和引擎的授权说明在 dist/NOTICE.txt。

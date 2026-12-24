@@ -68,7 +68,9 @@ export async function personalize(root, html) {
   await writeFile(join(root, 'dist', file), payload)
   await writeFile(
     join(root, 'dist', 'index.html'),
-    html.replace('<head>', `<head>\n<meta name="gift-file" content="${file}">`)
+    html
+      .replace(/<template id="samples">[\s\S]*?<\/template>/, '')
+      .replace('<head>', `<head>\n<meta name="gift-file" content="${file}">`)
   )
   return id
 }

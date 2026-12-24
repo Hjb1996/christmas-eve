@@ -1,4 +1,10 @@
 import './style.css'
+import './snow-frame.css'
+import './finale.css'
+import { finale } from './finale'
+import { rainSeconds } from './motion.mjs'
+import { lighting } from './meteor'
+import { Sequence } from './sequence.mjs'
 import { gsap } from 'gsap'
 import { night } from './night'
 import { makeTree } from './tree'
@@ -12,13 +18,13 @@ const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches
 const sky = night($('night'), $('snow'))
 const tree = makeTree($('tree')),
   v = tree.state
-const startMusic = player($('sound'))
+player($('sound'))
 const album = $<HTMLDialogElement>('viewer'),
   photo = $<HTMLImageElement>('photo')
 const boxes = $<HTMLButtonElement>('boxes'),
   start = $<HTMLButtonElement>('start')
 boxes.innerHTML = gifts()
-type Mode = 'cover' | 'intro' | 'tree' | 'wall' | 'letter'
+type Mode = 'cover' | 'intro' | 'tree' | 'wall' | 'rain' | 'letter'
 let mode: Mode = 'cover',
   gift: Gift,
   current = 0,
@@ -36,11 +42,109 @@ try {
 } catch {}
 const balls: HTMLButtonElement[] = [],
   tiles: HTMLButtonElement[] = []
+let sequence = new Sequence(reduced)
+const mount = $('mount')
+const legend = document.querySelector<HTMLElement>('.legend')!
+const filigree = document.querySelector<HTMLImageElement>('.filigree')!
+const ending = finale($('finale'), filigree)
+let endingTime = 0
+const crystal = $<HTMLButtonElement>('crystal')
+const light = lighting($('meteor'), v, balls, mount)
+
+function transport() {
+  const { done, paused } = sequence
+  $('effects').hidden = !sequence.reduced
+  $('playback').setAttribute('aria-label', done ? '重播' : paused ? '继续播放' : '暂停')
+  $('playback')
+    .querySelector('use')!
+    .setAttribute('href', done ? '#replay' : paused ? '#play' : '#pause')
+}
+function mark(i: number) {
+  if (seen.has(i)) return
+  seen.add(i)
+  try {
+    localStorage.setItem(storage, JSON.stringify([...seen]))
+  } catch {}
+  update()
+}
+function reveal() {
+  const i = sequence.shown
+  const memory = gift.memories[i]
+  const image = $<HTMLImageElement>('portrait')
+  image.src = memory.src
+  image.alt = memory.when
+  $('step').textContent = '0' + (i + 1) + ' / 09'
+  $('line').textContent = memory.words || memory.when
+  mark(i)
+}
+
+// Keep the frame, caption, and particle effects on the same clock.
+function present() {
+  const frame = sequence.frame
+  const { phase, open, fade } = frame
+  const leaving = phase === 'guide' && sequence.shown >= 0
+  const alpha = leaving ? 1 - fade : Math.min(1, open * 1.8)
+  mount.style.opacity = legend.style.opacity = String(alpha)
+  crystal.disabled = phase !== 'hold' || sequence.shown < 0
+  if (alpha > 0) {
+    const remaining = leaving ? 0 : (1 - open) ** 3
+    crystal.style.transform = `scale(${leaving ? 1 - 0.06 * fade : 1 - 0.46 * remaining})`
+    filigree.style.transform = `rotate(${-20 * remaining}deg)`
+  }
+  if (mount.dataset.phase !== phase) mount.dataset.phase = phase
+  light.draw(sequence.index, frame, sequence.reduced)
+}
+function restart(quiet = sequence.reduced) {
+  sequence = new Sequence(quiet)
+  mount.style.opacity = legend.style.opacity = '0'
+  crystal.disabled = true
+  transport()
+}
+function choose(i: number, animate = false) {
+  sequence.select(i, animate)
+  transport()
+  if (sequence.shown >= 0) reveal()
+  present()
+}
+$('effects').onclick = () => restart(false)
+$('earlier').onclick = () => choose(sequence.index - 1)
+$('later').onclick = () => choose(sequence.index + 1)
+crystal.onclick = () => showPhoto(sequence.shown)
+$('playback').onclick = () => {
+  if (sequence.done) restart()
+  else sequence.paused = !sequence.paused
+  transport()
+}
+function runShow(dt: number) {
+  if (
+    !viewing &&
+    !document.hidden &&
+    drag === undefined &&
+    v.scatter < 0.01 &&
+    v.heart < 0.01 &&
+    !sequence.done
+  ) {
+    const previous = sequence.shown
+    const paused = sequence.paused
+    sequence.advance(dt)
+    if (sequence.paused !== paused) transport()
+    if (previous !== sequence.shown) reveal()
+    if (sequence.done) {
+      transport()
+      if (seen.size === 9) beginFinale()
+    }
+  }
+  if (mode === 'tree') present()
+}
 function layout() {
   const anchor = $('anchor').getBoundingClientRect()
   v.x = anchor.left
-  v.y = anchor.bottom
-  v.size = anchor.height
+  const orbiting = mode === 'letter'
+  v.size = anchor.height * (orbiting ? 0.52 : 1)
+  // The heart cloud has its visual center 0.52 tree heights above the origin.
+  v.y = orbiting ? anchor.top + anchor.height / 2 + v.size * 0.52 : anchor.bottom
+  if (mode === 'tree') light.resize()
+  if (mode === 'rain' || orbiting) ending.resize(anchor, mode === 'rain')
   boxes.style.left = v.x + 'px'
   boxes.style.top = v.y + v.size * 0.106 + 'px'
 }
@@ -58,17 +162,18 @@ function change(next: Mode) {
   $('cover').hidden = next !== 'cover'
   $('intro').hidden = next !== 'intro'
   $('collection').hidden = !['tree', 'wall'].includes(next)
-  $('ornaments').hidden = next !== 'tree'
+  $('show').hidden = $('ornaments').hidden = next !== 'tree'
   $('wall').hidden = next !== 'wall'
   $('final').hidden = next !== 'letter'
+  $('finale').hidden = next !== 'letter' && next !== 'rain'
+  $('skip-rain').hidden = next !== 'rain'
   boxes.disabled = next !== 'cover'
-  boxes.hidden = next === 'intro'
-  $('view').querySelector('span')!.textContent = next === 'tree' ? '展开回忆' : '回到树下'
+  boxes.hidden = next === 'intro' || next === 'rain'
+  $('view').querySelector('span')!.textContent = next === 'tree' ? '全部照片' : '回到树下'
+  $('view').setAttribute('aria-label', next === 'tree' ? '全部照片' : '回到树下')
   $('view')
     .querySelector('use')!
     .setAttribute('href', next === 'tree' ? '#grid' : '#back')
-  $('hint').textContent =
-    next === 'tree' ? '圣诞快乐！转转树，点开照片看看' : '今年的九个瞬间，点开就能看'
   layout()
 }
 function loadGift(data: Gift) {
@@ -92,17 +197,31 @@ function loadGift(data: Gift) {
         b.append(n)
       }
       b.onclick = () => {
-        if (performance.now() > blockUntil) showPhoto(i)
+        if (performance.now() > blockUntil) kind === 'ball' ? choose(i, true) : showPhoto(i)
       }
       ;(kind === 'ball' ? balls : tiles).push(b)
       $(kind === 'ball' ? 'ornaments' : 'wall').append(b)
     }
   })
+  ending.load(balls)
   update()
   ready = true
 }
 async function init() {
-  if (!file) return loadGift(demo())
+  if (!file) {
+    loadGift(demo())
+    // The shortcut only exists for sample photos; it never marks real memories read.
+    if (new URLSearchParams(location.search).get('preview') === 'finale') {
+      seen = new Set(balls.map((_, i) => i))
+      update()
+      restart(false)
+      change('tree')
+      choose(8)
+      sequence.paused = false
+      transport()
+    }
+    return
+  }
   try {
     start.disabled = boxes.disabled = true
     start.querySelector('span')!.textContent = '星光加载中…'
@@ -131,6 +250,7 @@ function update() {
 let intro: gsap.core.Timeline
 function finishIntro() {
   intro?.kill()
+  restart()
   change('tree')
   v.scatter = 0
   v.light = 1
@@ -145,7 +265,6 @@ function finishIntro() {
 }
 function openGift() {
   if (!ready || mode !== 'cover') return
-  startMusic()
   if (reduced) {
     finishIntro()
     return
@@ -219,11 +338,7 @@ function showPhoto(i: number) {
     { opacity: 0.5, scale: 0.96 },
     { opacity: 1, scale: 1, duration: reduced ? 0 : 0.3, overwrite: true }
   )
-  seen.add(current)
-  try {
-    localStorage.setItem(storage, JSON.stringify([...seen]))
-  } catch {}
-  update()
+  mark(current)
 }
 album.onclose = () => {
   viewing = false
@@ -254,30 +369,57 @@ photo.onpointerup = (e) => {
 }
 let typing: gsap.core.Tween | undefined,
   lastMode: Mode = 'tree'
-function letter() {
-  if (seen.size !== 9) return
+function beginFinale() {
+  if (seen.size !== 9 || (mode !== 'tree' && mode !== 'wall')) return
   if (album.open) album.close()
   lastMode = mode
+  // Returning from a manually opened card should not immediately open it again.
+  if (!sequence.done) {
+    sequence.paused = true
+    transport()
+  }
+  if (sequence.reduced) return letter()
+  endingTime = 0
+  change('rain')
+  ending.rain(0)
+  gsap.to(v, { scatter: 1, light: 0.25, duration: 1.8, ease: 'power2.inOut', overwrite: true })
+}
+function letter() {
+  endingTime = 0
   change('letter')
-  gsap.to(v, { heart: 1, scatter: 0, light: 1, duration: reduced ? 0 : 1.8, overwrite: true })
-  const msg = Array.from(gift.to + '\n\n' + gift.letter + '\n\n—— ' + gift.from),
+  ending.orbit(0, sequence.reduced)
+  gsap.to(v, {
+    heart: 1,
+    scatter: 0,
+    light: 1.15,
+    duration: sequence.reduced ? 0 : 1.8,
+    overwrite: true,
+  })
+  const msg = Array.from(gift.letter + '\n\n—— ' + gift.from),
     written = { n: 0 }
   $('note').textContent = ''
+  gsap.fromTo(
+    '.paper h2',
+    { opacity: 0, y: 14 },
+    { opacity: 1, y: 0, duration: sequence.reduced ? 0 : 1.2, overwrite: true }
+  )
   $('note').scrollTop = 0
   document.querySelector('.paper')!.scrollTop = 0
   typing = gsap.to(written, {
     n: msg.length,
-    duration: reduced ? 0 : Math.min(8, msg.length * 0.052),
+    delay: sequence.reduced ? 0 : 1.55,
+    duration: sequence.reduced ? 0 : Math.min(11, msg.length * 0.114),
     ease: 'none',
     onUpdate: () => {
-      $('note').textContent = msg.slice(0, Math.ceil(written.n)).join('')
+      $('note').textContent = msg.slice(0, Math.floor(written.n)).join('')
     },
     onComplete: () => {
       $('note').textContent = msg.join('')
     },
   })
 }
-$('read').onclick = $('letter').onclick = letter
+$('read').onclick = $('letter').onclick = beginFinale
+$('skip-rain').onclick = letter
 $('note').onclick = () => typing?.progress(1)
 $('return').onclick = () => {
   typing?.kill()
@@ -326,29 +468,6 @@ stage.onpointercancel = stage.onpointerup = (e) => {
   drag = undefined
   if (travel > 7) blockUntil = performance.now() + 180
 }
-const slots = [
-  [0, 0.816],
-  [0.91, 0.612],
-  [-0.91, 0.643],
-  [0.02, 0.426],
-  [1.32, 0.414],
-  [-1.32, 0.437],
-  [0.91, 0.185],
-  [-0.89, 0.2],
-  [0, 0.085],
-]
-function positionOrnaments() {
-  for (const [i, b] of balls.entries()) {
-    const [phase, y] = slots[i],
-      a = phase + Math.sin(v.angle) * 0.54,
-      z = Math.cos(a),
-      r = 0.044 + 0.36 * (1 - y)
-    const x = v.x - Math.sin(a) * v.size * r,
-      top = v.y - (y + 0.044 * z) * v.size
-    const s = Math.max(38, Math.min(v.size * 0.151, 90)) * (0.88 + z * 0.12)
-    b.style.cssText = `width:${s}px;height:${s}px;transform:translate3d(${x - s / 2}px,${top - s / 2}px,0);z-index:${Math.round(11 + z * 9)};filter:brightness(${0.85 + 0.15 * z})`
-  }
-}
 let clock = 0,
   samples = 0,
   slow = 0
@@ -360,7 +479,7 @@ function animate(now: number) {
   last = now
   if (!reduced) clock += dt
   if (!viewing && drag === undefined) {
-    if (!reduced) v.angle += dt * (mode === 'tree' ? 0.022 : 0.069)
+    if (!reduced && (mode === 'cover' || mode === 'intro')) v.angle += dt * 0.069
     v.angle -= velocity * dt * 18
     velocity *= 0.86
   }
@@ -372,7 +491,13 @@ function animate(now: number) {
       tree.resize(quality)
     }
   }
-  if (mode === 'tree') positionOrnaments()
+  if (mode === 'tree') runShow(elapsed / 1000)
+  else if (mode === 'rain' || mode === 'letter') {
+    if (!document.hidden) endingTime += Math.min(0.2, elapsed / 1000)
+    if (mode === 'letter') ending.orbit(endingTime, sequence.reduced)
+    else if (endingTime >= rainSeconds) letter()
+    else ending.rain(endingTime)
+  }
   sky.draw(clock)
   tree.draw(clock)
 }

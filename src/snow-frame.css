@@ -1,0 +1,338 @@
+/* Photo sequence and responsive controls */
+.soundbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#replace {
+  font: 12px system-ui;
+  min-height: 34px;
+}
+#meteor {
+  pointer-events: none;
+  z-index: 2;
+}
+#ornaments {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  pointer-events: none;
+}
+.ball {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max(36px, var(--diameter));
+  aspect-ratio: 1;
+  touch-action: none;
+  pointer-events: auto;
+  border-radius: 50%;
+  will-change: transform;
+}
+.ball img {
+  width: var(--diameter);
+  height: var(--diameter);
+  object-fit: cover;
+  object-position: 50% 38%;
+  display: block;
+  border-radius: 50%;
+  pointer-events: none;
+  padding: 1.5px;
+  background: linear-gradient(140deg, #fff7cf, #ffa39d 48%, #fc8aa4 55%, #fff3c7);
+  box-shadow:
+    0 0 0 1px #78284488,
+    0 1px 6px 2px #5e173383,
+    0 0 10px #ff7f9aa6;
+  transition:
+    transform 0.32s,
+    box-shadow 0.32s;
+}
+.ball.active {
+  z-index: 1;
+}
+.ball.active img {
+  transform: scale(1.12);
+  box-shadow:
+    0 0 0 1.5px #fff3c7,
+    0 0 7px 3px #ffbe7b,
+    0 0 19px 6px #ff6c9288;
+}
+@media (hover: hover) {
+  .ball:hover img {
+    transform: scale(1.13);
+  }
+}
+#effects {
+  position: absolute;
+  bottom: calc(100% + 7px);
+}
+[data-mode='wall'] #effects {
+  display: none;
+}
+@media (max-aspect-ratio: 1/1) {
+  [data-mode='tree'] #controls #effects {
+    position: fixed;
+    top: 10%;
+    right: 5%;
+    bottom: auto;
+    min-height: 34px;
+    padding: 0 12px;
+    font-size: 12px;
+  }
+}
+.date i:after {
+  background: transparent;
+  text-shadow: 0 0 8px #ffbd79;
+}
+[data-mode='tree'] #collection {
+  left: 0;
+  width: 56%;
+}
+[data-mode='tree'] .info,
+[data-mode='wall'] #transport {
+  display: none;
+}
+#show {
+  position: absolute;
+  inset: 0;
+}
+#mount {
+  position: absolute;
+  width: min(61dvh, 47vw);
+  aspect-ratio: 1;
+  top: 40%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+#mount:before {
+  content: '';
+  position: absolute;
+  inset: -12%;
+  background: radial-gradient(circle, #ffdad855 17%, #ff91a736 36%, #ff658b19 52%, transparent 68%);
+  animation: rose-light 4s ease-in-out infinite alternate;
+}
+#crystal {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+#show #crystal {
+  pointer-events: none;
+}
+#crystal:enabled #portrait {
+  pointer-events: auto;
+  cursor: zoom-in;
+}
+#portrait,
+.flake-photo {
+  position: absolute;
+  width: 60.1%;
+  height: 69.4%;
+  left: 19.95%;
+  top: 15.3%;
+  object-fit: cover;
+  object-position: 50% 38%;
+  pointer-events: none;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+}
+.filigree {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  filter: drop-shadow(0 0 2px #ffa2ac) drop-shadow(0 0 7px #ff507da6);
+}
+#crystal:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 20% 32%, #fff 0.45%, #ffbe92ab 1%, transparent 5%),
+    radial-gradient(circle at 80% 67%, #fff 0.35%, #ff96b8bb 1%, transparent 6%),
+    radial-gradient(circle at 50% 13%, #fff 0.35%, #ffe4ae88 1%, transparent 4%);
+  animation: rose-light 2.1s ease-in-out infinite alternate-reverse;
+  pointer-events: none;
+}
+@keyframes rose-light {
+  from {
+    opacity: 0.42;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.legend {
+  position: absolute;
+  top: 73%;
+  width: 92%;
+  left: 4%;
+  color: #fff4dc;
+  text-shadow: 0 2px 5px #07051a;
+}
+.legend .date {
+  margin: 0 auto;
+  justify-content: center;
+  font-size: clamp(12px, 1.75dvh, 18px);
+}
+#line {
+  font-size: clamp(15px, 2.35dvh, 24px);
+  line-height: 1.6;
+  letter-spacing: 0.105em;
+  margin: 1.1dvh auto 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+[data-mode='tree'] #controls {
+  position: absolute;
+  bottom: max(var(--safe), 5%);
+  left: 0;
+  width: 100%;
+}
+#transport {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+#controls #transport button {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+#playback {
+  color: #ffe6ba;
+  background: #ebb47c1a;
+  border-color: #ffc37799;
+}
+#earlier svg {
+  transform: rotate(180deg);
+}
+#stage #boxes:disabled {
+  pointer-events: none;
+}
+#note {
+  min-height: 14em;
+  text-align: center;
+  text-wrap: balance;
+  cursor: pointer;
+}
+.paper h2 {
+  margin-bottom: 1.2dvh;
+}
+@media (max-aspect-ratio: 1/1) {
+  [data-mode='tree'] #collection {
+    width: 100%;
+  }
+  body:is([data-mode='tree'], [data-mode='rain']) #anchor {
+    left: 67%;
+    height: min(65vw, 36dvh);
+    bottom: 29%;
+  }
+  body[data-mode='tree'] #boxes {
+    width: min(27vw, 16dvh);
+  }
+  #mount {
+    left: 31%;
+    top: 28%;
+    width: min(65vw, 36dvh);
+  }
+  .legend {
+    top: 77%;
+  }
+  #line {
+    font-size: clamp(14px, 3.8vw, 20px);
+    letter-spacing: 0.055em;
+    margin-top: 0.7dvh;
+  }
+  [data-mode='tree'] #controls {
+    bottom: max(4%, env(safe-area-inset-bottom));
+  }
+  [data-mode='tree'] #view span {
+    display: none;
+  }
+  [data-mode='tree'] #view {
+    padding: 0;
+    width: 44px;
+    min-height: 44px;
+  }
+  #transport {
+    gap: 0;
+  }
+  #note {
+    min-height: 0;
+  }
+  .paper h2 {
+    font-size: min(11vw, 5.3dvh);
+  }
+}
+@media (max-width: 365px) {
+  #controls #transport button {
+    width: 38px;
+    min-height: 38px;
+  }
+  #controls #letter {
+    padding: 0 10px;
+    gap: 4px;
+    font-size: 13px;
+    min-height: 40px;
+  }
+  .soundbar {
+    gap: 4px;
+  }
+}
+@media (max-height: 620px) and (min-aspect-ratio: 1/1) {
+  #mount {
+    width: 50dvh;
+    top: 37%;
+  }
+  .legend {
+    top: 65%;
+  }
+  #line {
+    font-size: 14px;
+  }
+  [data-mode='tree'] #controls {
+    bottom: 3%;
+    gap: 6px;
+  }
+  [data-mode='tree'] #controls button {
+    min-height: 36px;
+  }
+  [data-mode='tree'] #view span {
+    display: none;
+  }
+  #controls #transport button {
+    width: 36px;
+    min-height: 36px;
+  }
+  #note {
+    min-height: 0;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+}
+@media (max-height: 650px) and (max-aspect-ratio: 1/1) {
+  .legend {
+    top: 75%;
+  }
+  [data-mode='tree'] #controls {
+    bottom: max(2%, env(safe-area-inset-bottom));
+  }
+}
+@media (max-height: 510px) and (min-aspect-ratio: 1/1) {
+  #mount {
+    width: 44dvh;
+    top: 35%;
+    left: 43%;
+  }
+  .legend {
+    top: 60%;
+  }
+  #line {
+    font-size: 13px;
+  }
+}

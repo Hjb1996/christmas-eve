@@ -10,6 +10,12 @@ photos/*
 *.jpeg
 *.jgp
 *.webp
+!src/sample/[1-9].webp
+*.mp3
+*.m4a
+*.wav
+*.flac
+*.ogg
 *.png
 *.bin
 *.txt

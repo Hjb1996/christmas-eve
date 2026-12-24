@@ -1,6 +1,9 @@
 import { random } from './night'
 const tau = 2 * Math.PI
 export const RADIUS = 0.37
+export function ribbon(u: number) {
+  return { angle: u * tau * 4.14 + 2.42, radius: 0.022 + 0.409 * u ** 0.86, height: 0.998 - 0.999 * u }
+}
 export function cloud() {
   const r = random(143),
     data: number[] = []
@@ -46,20 +49,20 @@ export function cloud() {
             0.23 + r() * 0.5 + f * 0.28
           )
         }
-        if (r() < 0.09) polar(th, d, yy, 5 + r() * 15, r() < 0.28 ? 3 : 1, 0.92, 1)
+        if (r() < 0.09) polar(th, d, yy, 2 + r() * 2, r() < 0.28 ? 3 : 1, 0.92, 1)
       }
     }
   }
   // Sweeping ribbon. One sharp core with floating champagne dust.
   for (let i = 0; i < 9750; i++) {
     const v = r(),
-      a = v * tau * 4.14 + 2.42,
+      { angle: a, radius, height } = ribbon(v),
       w = 0.42 + v * 0.7
-    const d = 0.022 + 0.409 * v ** 0.86 + (r() - 0.5) * 0.027 * w
-    const y = 0.998 - 0.999 * v + (r() - 0.5) * w * (i % 3 ? 0.01 : 0.055)
+    const d = radius + (r() - 0.5) * 0.027 * w
+    const y = height + (r() - 0.5) * w * (i % 3 ? 0.01 : 0.055)
     polar(a, d, y, 1 + r() ** 3 * 3.6, i % 9 ? 3 : 1, 0.44 + r() * 0.5)
     if (i % 12 === 0) polar(a, d, y, 16 + r() * 23, 4, 0.12, 2)
-    if (i % 125 === 0) polar(a, d, y, 9 + r() * 17, 3, 1, 1)
+    if (i % 125 === 0) polar(a, d, y, 2 + r() * 3, 3, 1, 1)
     if (i % 4 === 0) polar(a, d + 0.015 * w, y - 0.021 * w, 1.25, 3, 0.85)
   }
   for (let i = 0; i < 950; i++) {
@@ -87,8 +90,8 @@ export function cloud() {
     [0.05, 1.137],
     [0, 1.022],
   ]) {
-    put(x, y, 0, 28, 3, 1, 1)
-    put(x, y, 0, 84, 4, 0.75, 2)
+    put(x, y, 0, 4, 3, 1, 1)
+    put(x, y, 0, 32, 4, 0.35, 2)
   }
   // Perspective floor sparkles
   for (let i = 0; i < 3000; i++) {

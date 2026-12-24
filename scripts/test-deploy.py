@@ -16,6 +16,13 @@ def execute(*args, success=True, **env):
     proc = subprocess.run(["bash", "deploy.sh", *args], cwd=folder,
                           env={**os.environ, **env}, text=True, capture_output=True)
     assert (proc.returncode == 0) == success, (args, proc.stdout, proc.stderr)
+    return proc.stdout.strip()
+
+
+def git(*args):
+    # The upstream is another branch in the temporary repo. No credentials or network.
+    subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.org",
+                    "-c", "commit.gpgsign=false", *args], cwd=folder, check=True, capture_output=True)
 
 
 def state():
@@ -27,6 +34,7 @@ def state():
     ciphertext = (web / name).read_bytes()
     page = (web / "index.html").read_text()
     assert token not in page and f'name="gift-file" content="{name}"' in page
+    assert 'id="samples"' not in page and 'data:image/webp;base64,' not in page
     data = json.loads(AESGCM(bytes.fromhex(token)).decrypt(ciphertext[:12], ciphertext[12:], None))
     assert len(data["memories"]) == 9 and all(m["src"].startswith("data:image/webp;base64,") for m in data["memories"])
     assert (folder / "private/share.txt").read_text().strip() == "https://gift.example.com/#" + token
@@ -56,11 +64,29 @@ curl(){
 """
     script = script.replace("set -Eeuo pipefail", "set -Eeuo pipefail\n" + stubs)
     (folder / "deploy.sh").write_text(script)
+    git("init", "-b", "main")
+    git("add", "deploy.sh", "Preview.html", "messages.example.json", "scripts/prepare.py")
+    git("commit", "-m", "Original")
+    git("switch", "-c", "upstream")
+    preview = folder / "Preview.html"
+    preview.write_text(preview.read_text().replace("</body>", "<!-- updated -->\n</body>"))
+    git("commit", "-am", "New template")
+    git("switch", "main")
+    git("branch", "--set-upstream-to=upstream")
     for i in range(1, 10):
         Image.new("RGB", (100, 80), (10 * i, 2, 8)).save(folder / f"photos/{i}.jpg")
+    execute("--link",success=False)
     execute("--check")
     execute("gift.example.com")
     first = state()
+    share = execute("--link")
+    assert share == "https://gift.example.com/#" + first[1]
+    originals = [p.read_bytes() for p in sorted((folder / "photos").glob("*.jpg"))]
+    execute("--update")
+    updated = state()
+    assert first[0] != updated[0] and share == execute("--link")
+    assert originals == [p.read_bytes() for p in sorted((folder / "photos").glob("*.jpg"))]
+    assert "<!-- updated -->" in (folder / "srv/christmas/releases" / updated[0] / "index.html").read_text()
     (folder / "photos/1.jpg").rename(folder / "photos/1.jgp")
     execute()
     second = state()
@@ -79,4 +105,4 @@ curl(){
     (folder / "photos/1.jpg").unlink()
     execute(success=False)
     assert state() == second
-    print("OK: check, first deploy, updates, .jgp, key rotation, rollback, failed health check, duplicate/corrupt/missing photos")
+    print("OK: check, first deploy, git pull, link reuse, original photos, .jgp, key rotation, rollback, failed health check, duplicate/corrupt/missing photos")
