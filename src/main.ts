@@ -18,7 +18,7 @@ const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches
 const sky = night($('night'), $('snow'))
 const tree = makeTree($('tree')),
   v = tree.state
-player($('sound'))
+const startMusic = player($('sound'))
 const album = $<HTMLDialogElement>('viewer'),
   photo = $<HTMLImageElement>('photo')
 const boxes = $<HTMLButtonElement>('boxes'),
@@ -206,6 +206,7 @@ function loadGift(data: Gift) {
   ending.load(balls)
   update()
   ready = true
+  startMusic()
 }
 async function init() {
   if (!file) {
@@ -265,6 +266,7 @@ function finishIntro() {
 }
 function openGift() {
   if (!ready || mode !== 'cover') return
+  startMusic(true)
   if (reduced) {
     finishIntro()
     return

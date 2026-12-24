@@ -1,13 +1,4 @@
 /* Photo sequence and responsive controls */
-.soundbar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-#replace {
-  font: 12px system-ui;
-  min-height: 34px;
-}
 #meteor {
   pointer-events: none;
   z-index: 2;
@@ -279,9 +270,6 @@
     gap: 4px;
     font-size: 13px;
     min-height: 40px;
-  }
-  .soundbar {
-    gap: 4px;
   }
 }
 @media (max-height: 620px) and (min-aspect-ratio: 1/1) {
