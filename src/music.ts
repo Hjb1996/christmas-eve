@@ -56,10 +56,17 @@ export function player(btn: HTMLButtonElement) {
       next += 0.267
     }
   }
+  const playing = () => enabled && !!timer && ctx?.state === 'running'
+  const touch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0
   function render() {
-    btn.setAttribute('aria-pressed', String(enabled))
-    btn.setAttribute('aria-label', enabled ? '关闭音乐' : '播放音乐')
-    document.querySelector('#sound-label')!.textContent = enabled ? '音乐开' : '音乐关'
+    const active = playing()
+    btn.setAttribute('aria-pressed', String(active))
+    btn.setAttribute('aria-label', active ? '关闭音乐' : '播放音乐')
+    document.querySelector('#sound-label')!.textContent = active
+      ? '音乐开'
+      : enabled
+        ? '播放音乐'
+        : '音乐关'
   }
   function stop() {
     request++
@@ -69,36 +76,64 @@ export function player(btn: HTMLButtonElement) {
     void ctx?.suspend().catch(() => {})
     render()
   }
-  // An autoplay request may still be pending when a tap unlocks audio.
-  // Only the latest request may start the scheduler.
+  function sync() {
+    if (!enabled || ctx?.state !== 'running') {
+      window.clearInterval(timer)
+      timer = 0
+    } else if (!timer) {
+      next = ctx.currentTime + 0.03
+      play()
+      timer = window.setInterval(play, 240)
+    }
+    render()
+  }
+  // Create the context inside a real tap on mobile. Some WebViews leave
+  // resume() pending, so also observe the actual context state.
   async function start(fromGesture = false) {
     btn.hidden = false
-    if (!enabled || (timer && ctx?.state === 'running')) return
+    render()
+    if (!enabled || playing() || (touch && !ctx && !fromGesture)) return
     const id = ++request
     try {
-      if (!ctx) {
-        ctx = new AudioContext()
+      if (!ctx || ctx.state === 'closed') {
+        const Audio =
+          window.AudioContext ||
+          (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+        if (!Audio) throw Error()
+        ctx = new Audio()
         output = ctx.createGain()
         output.connect(ctx.destination)
+        ctx.onstatechange = sync
       }
-      await ctx.resume()
+      if (ctx.state !== 'running') await ctx.resume()
       if (!enabled) {
         await ctx.suspend()
         return
       }
-      if (id !== request || timer) return
-      next = ctx.currentTime + 0.03
-      play()
-      timer = window.setInterval(play, 240)
+      if (id === request) sync()
     } catch {
-      if (id === request && fromGesture) stop()
+      if (id === request) render()
     }
   }
   btn.onclick = () => {
-    if (enabled) return stop()
+    if (playing()) return stop()
     enabled = true
     render()
     void start(true)
   }
+  document.addEventListener(
+    'touchend',
+    (event) => {
+      if (!btn.hidden && !btn.contains(event.target as Node) && enabled && !playing()) void start(true)
+    },
+    { passive: true }
+  )
+  const resume = () => {
+    if (ctx && !document.hidden && enabled && !playing()) void start()
+  }
+  document.addEventListener('visibilitychange', resume)
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) resume()
+  })
   return start
 }
