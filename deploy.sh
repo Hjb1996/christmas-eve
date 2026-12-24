@@ -117,7 +117,10 @@ cat >"$work/vhost" <<CONFIG
 # Managed by christmas-eve/deploy.sh
 $domain {
   root * $dest
-  encode zstd gzip
+  encode {
+    zstd
+    gzip 6
+  }
   header {
     Cache-Control "private, no-store"
     X-Content-Type-Options nosniff

@@ -16,6 +16,7 @@ import { detailLoader } from './details'
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches
+const mobile = matchMedia('(pointer: coarse), (max-width: 760px)').matches
 const sky = night($('night'), $('snow'))
 const tree = makeTree($('tree')),
   v = tree.state
@@ -69,17 +70,37 @@ function mark(i: number) {
   } catch {}
   update()
 }
+// Thumbnails are only for small ornaments. Never stretch one into a portrait.
+function renderDetail(i: number, image: HTMLImageElement, status: HTMLElement) {
+  const memory = gift.memories[i]
+  const url = details ? details.get(i) : memory.src
+  image.hidden = !url
+  status.hidden = !!url
+  if (url) {
+    image.alt = memory.when
+    image.src = url
+    mark(i)
+  } else {
+    image.removeAttribute('src')
+    const failed = details?.failed(i)
+    status.textContent = failed ? '加载失败，点此重试' : '照片加载中…'
+    if (status instanceof HTMLButtonElement) status.disabled = !failed
+  }
+}
+const portrait = $<HTMLImageElement>('portrait')
+function detailChanged(i: number) {
+  const url = details?.get(i)
+  if (url) tiles[i].querySelector('img')!.src = url
+  if (sequence.shown === i) renderDetail(i, portrait, $('stage-status'))
+  if (viewing && current === i) renderDetail(i, photo, $('photo-status'))
+}
 function reveal() {
   const i = sequence.shown
   const memory = gift.memories[i]
-  const image = $<HTMLImageElement>('portrait')
-  image.src = details?.get(i) ?? memory.src
   details?.request(i)
-  if (!sequence.paused && !sequence.manual) details?.request(i + 1, true)
-  image.alt = memory.when
+  renderDetail(i, portrait, $('stage-status'))
   $('step').textContent = '0' + (i + 1) + ' / 09'
   $('line').textContent = memory.words || memory.when
-  mark(i)
 }
 
 // Keep the frame, caption, and particle effects on the same clock.
@@ -87,11 +108,12 @@ function present() {
   const frame = sequence.frame
   const { phase, open, fade } = frame
   const leaving = phase === 'guide' && sequence.shown >= 0
-  const alpha = leaving ? 1 - fade : Math.min(1, open * 1.8)
+  const waiting = sequence.shown >= 0 && portrait.hidden
+  const alpha = waiting ? 1 : leaving ? 1 - fade : Math.min(1, open * 1.8)
   mount.style.opacity = legend.style.opacity = String(alpha)
-  crystal.disabled = phase !== 'hold' || sequence.shown < 0
+  crystal.disabled = waiting ? !details?.failed(sequence.shown) : phase !== 'hold' || sequence.shown < 0
   if (alpha > 0) {
-    const remaining = leaving ? 0 : (1 - open) ** 3
+    const remaining = waiting || leaving ? 0 : (1 - open) ** 3
     crystal.style.transform = `scale(${leaving ? 1 - 0.06 * fade : 1 - 0.46 * remaining})`
     filigree.style.transform = `rotate(${-20 * remaining}deg)`
   }
@@ -114,7 +136,7 @@ function choose(i: number, animate = false) {
 $('effects').onclick = () => restart(false)
 $('earlier').onclick = () => choose(sequence.index - 1)
 $('later').onclick = () => choose(sequence.index + 1)
-crystal.onclick = () => showPhoto(sequence.shown)
+crystal.onclick = () => (portrait.hidden ? reveal() : showPhoto(sequence.shown))
 $('playback').onclick = () => {
   if (sequence.done) restart()
   else sequence.paused = !sequence.paused
@@ -123,6 +145,7 @@ $('playback').onclick = () => {
 function runShow(dt: number) {
   if (
     !viewing &&
+    (sequence.shown < 0 || !portrait.hidden) &&
     !document.hidden &&
     drag === undefined &&
     v.scatter < 0.01 &&
@@ -131,7 +154,9 @@ function runShow(dt: number) {
   ) {
     const previous = sequence.shown
     const paused = sequence.paused
-    sequence.advance(dt)
+    // Only accelerate the first launch. Preserve the full two-second viewing time.
+    const firstLaunch = mobile && sequence.index === 0 && sequence.shown < 0 && !sequence.manual
+    sequence.advance(firstLaunch ? dt * 2.7 : dt)
     if (sequence.paused !== paused) transport()
     if (previous !== sequence.shown) reveal()
     if (sequence.done) {
@@ -228,27 +253,39 @@ async function init() {
     }
     return
   }
+  let failure = '链接不完整，请复制包含 # 和后面内容的整条链接打开。'
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 18000)
   try {
     start.disabled = boxes.disabled = true
     start.querySelector('span')!.textContent = '星光加载中…'
     const key = location.hash.slice(1)
     if (!/^[\da-f]{64}$/i.test(key)) throw Error()
+    failure = '当前浏览器不支持解密，请用手机系统浏览器打开完整链接。'
+    if (!window.crypto?.subtle) throw Error()
     const secret = Uint8Array.from(key.match(/../g)!, (v) => parseInt(v, 16))
-    const response = await fetch('./' + file)
+    failure = '首屏数据下载失败，请换个网络后重试。'
+    const response = await fetch('./' + file, { signal: controller.signal })
     if (!response.ok) throw Error()
-    const data: Gift = await unlock(new Uint8Array(await response.arrayBuffer()), secret)
+    const bytes = new Uint8Array(await response.arrayBuffer())
+    failure = '无法解密这份礼物，请使用最新的完整分享链接。'
+    const data: Gift = await unlock(bytes, secret)
+    failure = '页面初始化失败，请在手机系统浏览器中打开。'
     if (data.details) {
-      details = detailLoader(file, secret, (i, url) => {
-        if (sequence.shown === i) $<HTMLImageElement>('portrait').src = url
-        if (viewing && current === i) photo.src = url
-      })
+      details = detailLoader(file, secret, detailChanged)
+      details.request(0)
     }
     loadGift(data)
     start.disabled = boxes.disabled = false
     start.querySelector('span')!.textContent = '拆开礼物'
   } catch {
-    start.hidden = boxes.hidden = true
-    $('warning').textContent = '礼物暂时没能打开。请在联网时用原始完整链接重试，保留 # 后面的内容。'
+    boxes.hidden = true
+    start.disabled = false
+    start.querySelector('span')!.textContent = '重新加载'
+    start.onclick = () => location.reload()
+    $('warning').textContent = failure
+  } finally {
+    clearTimeout(timer)
   }
 }
 function update() {
@@ -263,6 +300,7 @@ function update() {
 let intro: gsap.core.Timeline
 function finishIntro() {
   intro?.kill()
+  gsap.set('.lid', { clearProps: 'all' })
   restart()
   change('tree')
   v.scatter = 0
@@ -278,10 +316,20 @@ function finishIntro() {
 }
 function openGift() {
   if (!ready || mode !== 'cover') return
-  details?.request(0)
+  details?.warm()
   startMusic(true)
   if (reduced) {
     finishIntro()
+    return
+  }
+  if (mobile) {
+    mode = 'intro'
+    intro = gsap
+      .timeline({ onComplete: finishIntro })
+      .to('#cover', { opacity: 0, duration: 0.32 }, 0)
+      .to('.lid', { y: -52, rotation: -14, duration: 0.36 }, 0)
+      .to(boxes, { opacity: 0, duration: 0.3 }, 0.18)
+      .to(v, { light: 1.6, yoyo: true, repeat: 1, duration: 0.24 }, 0)
     return
   }
   const code = document.querySelector('pre')!
@@ -341,9 +389,8 @@ function showPhoto(i: number) {
   if (!['tree', 'wall'].includes(mode)) return
   current = (i + 9) % 9
   const memory = gift.memories[current]
-  photo.src = details?.get(current) ?? memory.src
   details?.request(current)
-  photo.alt = memory.when
+  renderDetail(current, photo, $('photo-status'))
   $('number').textContent = '0' + (current + 1) + ' / 09'
   $('when').textContent = memory.when
   $('words').textContent = memory.words
@@ -354,8 +401,8 @@ function showPhoto(i: number) {
     { opacity: 0.5, scale: 0.96 },
     { opacity: 1, scale: 1, duration: reduced ? 0 : 0.3, overwrite: true }
   )
-  mark(current)
 }
+$('photo-status').onclick = () => showPhoto(current)
 album.onclose = () => {
   viewing = false
 }
@@ -490,7 +537,7 @@ let clock = 0,
 function animate(now: number) {
   requestAnimationFrame(animate)
   const elapsed = now - last
-  if (elapsed < 1000 / (viewing ? 8 : reduced ? 20 : 50) - 1) return
+  if (elapsed < 1000 / (viewing ? 8 : reduced ? 20 : mobile ? 30 : 50) - 1) return
   const dt = Math.min(0.07, elapsed / 1000)
   last = now
   if (!reduced) clock += dt
@@ -518,5 +565,42 @@ function animate(now: number) {
   tree.draw(clock)
 }
 change('cover')
-void init()
-requestAnimationFrame(animate)
+const arrival = $('arrival')
+if (file && new URLSearchParams(location.search).get('speed') === '1') {
+  void measureLoad(file)
+} else {
+  arrival.remove()
+  // Opening the complete link over an already open bare URL only changes the fragment.
+  if (file) window.addEventListener('hashchange', () => location.reload())
+  void init()
+  requestAnimationFrame(animate)
+}
+
+// A link without the private fragment can measure the same two startup transfers.
+// Do not decrypt, load large photos, print URLs or send measurements anywhere.
+async function measureLoad(name: string) {
+  const startup = performance.now()
+  const seconds = (ms: number) => (Math.max(0, ms) / 1000).toFixed(2) + ' 秒'
+  const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined
+  const lines = ['圣诞礼物 · 加载测速']
+  if (nav) {
+    lines.push(
+      '打开到收到首字节  ' + seconds(nav.responseStart),
+      '首页下载  ' + seconds(nav.responseEnd - nav.responseStart),
+      '下载结束到页面初始化  ' + seconds(startup - nav.responseEnd)
+    )
+  }
+  arrival.textContent = lines.join('\n') + '\n正在测量首屏包…'
+  try {
+    const url = new URL(name, location.href).href
+    const response = await fetch(url)
+    if (!response.ok) throw Error()
+    await response.arrayBuffer()
+    const entry = performance.getEntriesByName(url)[0]
+    if (entry) lines.push('首屏包请求（与首页并行）  ' + seconds(entry.duration))
+    lines.push('启动和首屏数据就绪  ' + seconds(performance.now()))
+  } catch {
+    lines.push('首屏包下载失败')
+  }
+  arrival.textContent = lines.join('\n')
+}

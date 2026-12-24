@@ -14,13 +14,20 @@ const license = notices.join('\n\n')
 await writeFile('dist/NOTICE.txt', license)
 const code = await readFile('dist/' + js[1], 'utf8')
 const style = await readFile('dist/' + css[1], 'utf8')
+// Let the small welcome screen paint before the browser receives the font and 3D engine.
 const offline = html
+  .replace(js[0], '')
+  .replace(css[0], '')
+  .replace(/(<div id="arrival"[^>]*>.*?<\/div>)/, (arrival) => arrival + '<style>' + style + '</style>')
   .replace(
-    js[0],
-    () => '<script type="module">' + code.replace(/<\/script/gi, '<\\/script') + '</script>'
+    '</body>',
+    () =>
+      '<script type="module">' +
+      code.replace(/<\/script/gi, '<\\/script') +
+      '</script>\n<!--\n' +
+      license.replaceAll('--', '–') +
+      '\n-->\n</body>'
   )
-  .replace(css[0], () => '<style>' + style + '</style>')
-  .replace('</body>', () => '\n<!--\n' + license.replaceAll('--', '–') + '\n-->\n</body>')
 await writeFile('Preview.html', offline)
 const hasPrivate = await stat('private').then(
   () => true,

@@ -115,6 +115,23 @@
   pointer-events: auto;
   cursor: zoom-in;
 }
+#stage-status {
+  position: absolute;
+  inset: 40% 22%;
+  display: grid;
+  place-items: center;
+  font-size: clamp(12px, 2.2vw, 17px);
+  color: #ffeddf;
+  text-shadow: 0 1px 6px #5c1a31;
+}
+#crystal:enabled #stage-status {
+  pointer-events: auto;
+  cursor: pointer;
+}
+#stage-status[hidden],
+#photo-status[hidden] {
+  display: none;
+}
 #portrait,
 .flake-photo {
   position: absolute;

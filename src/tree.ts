@@ -1,25 +1,15 @@
-import {
-  WebGLRenderer,
-  ShaderMaterial,
-  BufferGeometry,
-  InterleavedBuffer,
-  InterleavedBufferAttribute,
-  Points,
-  Scene,
-  OrthographicCamera,
-  Vector2,
-  AdditiveBlending,
-} from 'three'
 import { cloud } from './points'
 export const colors = ['#ff688e', '#ffd2ce', '#cf73a4', '#ffe3ae', '#ff8755']
 const vertexShader = `
+precision highp float;
+attribute vec3 position;
 attribute vec4 style;
 attribute float phase;
 attribute vec4 target;
 uniform vec2 origin, viewport;
 uniform float time, angle, size, scatter, heart, pixel, light;
-varying vec3 color;
-varying float alpha, kind;
+varying mediump vec3 color;
+varying mediump float alpha, kind;
 void main(){
   vec3 p=position;
   kind=style.w;
@@ -44,8 +34,9 @@ void main(){
   gl_PointSize=max(1.,s*mix(1.,pulse*1.15,star)*(1.-heart*.32));
 }`
 const fragmentShader = `
-varying vec3 color;
-varying float alpha,kind;
+precision mediump float;
+varying mediump vec3 color;
+varying mediump float alpha,kind;
 void main(){
   vec2 pt=abs(gl_PointCoord*2.-1.);
   float d=length(pt);
@@ -53,70 +44,109 @@ void main(){
   if(kind>1.5&&kind<2.5)power=pow(power,2.4);
   gl_FragColor=vec4(color,alpha*power);
 }`
+
+type GL = WebGLRenderingContext | WebGL2RenderingContext
+
+// The tree is a single point cloud. Upload its interleaved data once.
+function pointProgram(gl: GL, pts: Float32Array) {
+  const program = gl.createProgram()!
+  for (const [kind, source] of [
+    [gl.VERTEX_SHADER, vertexShader],
+    [gl.FRAGMENT_SHADER, fragmentShader],
+  ] as const) {
+    const shader = gl.createShader(kind)!
+    gl.shaderSource(shader, source)
+    gl.compileShader(shader)
+    gl.attachShader(program, shader)
+    gl.deleteShader(shader)
+  }
+  gl.linkProgram(program)
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    const message = gl.getProgramInfoLog(program)
+    gl.deleteProgram(program)
+    throw Error(message || 'Cannot link particle shader')
+  }
+  gl.useProgram(program)
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
+  gl.bufferData(gl.ARRAY_BUFFER, pts, gl.STATIC_DRAW)
+  for (const [name, n, offset] of [
+    ['position', 3, 0],
+    ['style', 4, 3],
+    ['phase', 1, 7],
+    ['target', 4, 8],
+  ] as const) {
+    const index = gl.getAttribLocation(program, name)
+    gl.vertexAttribPointer(index, n, gl.FLOAT, false, 48, offset * 4)
+    gl.enableVertexAttribArray(index)
+  }
+  gl.enable(gl.BLEND)
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE)
+  const uniform = (name: string) => gl.getUniformLocation(program, name)
+  return {
+    origin: uniform('origin'),
+    viewport: uniform('viewport'),
+    pixel: uniform('pixel'),
+    time: uniform('time'),
+    angle: uniform('angle'),
+    scatter: uniform('scatter'),
+    heart: uniform('heart'),
+    size: uniform('size'),
+    light: uniform('light'),
+  }
+}
+
+function graphics(canvas: HTMLCanvasElement, pts: Float32Array) {
+  try {
+    const opts: WebGLContextAttributes = {
+      alpha: true,
+      antialias: false,
+      depth: false,
+      powerPreference: 'low-power',
+    }
+    const gl = canvas.getContext('webgl2', opts) || canvas.getContext('webgl', opts)
+    if (gl) return { gl, uniforms: pointProgram(gl, pts) }
+  } catch {
+    // Embedded browsers can expose WebGL but reject the context or shader.
+  }
+}
 export function makeTree(canvas: HTMLCanvasElement) {
   const pts = cloud()
   let w = 0,
     h = 0,
     d = 1
   const state = { angle: 0, scatter: 0, heart: 0, light: 1, x: 0, y: 0, size: 0 }
-  const context = canvas.getContext('webgl2', {
-    alpha: true,
-    antialias: false,
-    depth: false,
-    powerPreference: 'low-power',
-  })
+  const gpu = graphics(canvas, pts)
   let resize: () => void, draw: (t: number) => void
-  if (context) {
-    const web = new WebGLRenderer({ canvas, context, alpha: true })
-    const scene = new Scene(),
-      camera = new OrthographicCamera(-1, 1, 1, -1, 0, 2)
-    const geo = new BufferGeometry(),
-      buf = new InterleavedBuffer(pts, 12)
-    for (const [name, n, offset] of [
-      ['position', 3, 0],
-      ['style', 4, 3],
-      ['phase', 1, 7],
-      ['target', 4, 8],
-    ] as const)
-      geo.setAttribute(name, new InterleavedBufferAttribute(buf, n, offset))
-    const uniforms = {
-      origin: { value: new Vector2() },
-      viewport: { value: new Vector2() },
-      pixel: { value: 1 },
-      time: { value: 0 },
-      angle: { value: 0 },
-      scatter: { value: 0 },
-      heart: { value: 0 },
-      size: { value: 0 },
-      light: { value: 1 },
-    }
-    const mat = new ShaderMaterial({
-      vertexShader,
-      fragmentShader,
-      uniforms,
-      transparent: true,
-      blending: AdditiveBlending,
-      depthTest: false,
-      depthWrite: false,
-    })
-    const points = new Points(geo, mat)
-    points.frustumCulled = false
-    scene.add(points)
+  if (gpu) {
+    const { gl } = gpu
+    let u = gpu.uniforms
     resize = () => {
-      web.setPixelRatio(d)
-      web.setSize(w, h, false)
-      uniforms.viewport.value.set(w, h)
-      uniforms.pixel.value = d
+      canvas.width = w * d
+      canvas.height = h * d
+      gl.viewport(0, 0, canvas.width, canvas.height)
+      gl.uniform2f(u.viewport, w, h)
+      gl.uniform1f(u.pixel, d)
     }
+    canvas.addEventListener('webglcontextlost', (e) => e.preventDefault())
+    canvas.addEventListener('webglcontextrestored', () => {
+      u = pointProgram(gl, pts)
+      resize()
+    })
     draw = (t) => {
-      uniforms.time.value = t
-      uniforms.origin.value.set(state.x, state.y)
+      gl.clear(gl.COLOR_BUFFER_BIT)
+      gl.uniform1f(u.time, t)
+      gl.uniform2f(u.origin, state.x, state.y)
       for (const prop of ['angle', 'scatter', 'heart', 'light', 'size'] as const)
-        uniforms[prop].value = state[prop]
-      web.render(scene, camera)
+        gl.uniform1f(u[prop], state[prop])
+      gl.drawArrays(gl.POINTS, 0, pts.length / 12)
     }
   } else {
-    // Canvas fallback for embedded browsers without WebGL2.
+    // A canvas that already acquired a WebGL context cannot switch to Canvas2D.
+    if (!canvas.getContext('2d')) {
+      const replacement = canvas.cloneNode() as HTMLCanvasElement
+      canvas.replaceWith(replacement)
+      canvas = replacement
+    }
     const ctx = canvas.getContext('2d')!
     resize = () => {
       canvas.width = w * d
@@ -129,7 +159,8 @@ export function makeTree(canvas: HTMLCanvasElement) {
       const { x, y, size, scatter: m, heart: f, angle: a } = state,
         sin = Math.sin(a),
         cos = Math.cos(a)
-      for (let i = 0; i < pts.length; i += 36) {
+      const stride = w < 760 ? 60 : 36
+      for (let i = 0; i < pts.length; i += stride) {
         const px = pts[i],
           py = pts[i + 1],
           z = pts[i + 2],
