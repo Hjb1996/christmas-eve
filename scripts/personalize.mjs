@@ -2,7 +2,7 @@ import { readFile, writeFile, readdir, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import sharp from 'sharp'
-import { seal } from '../src/vault.mjs'
+import { seal, encrypt } from '../src/vault.mjs'
 
 function field(row, name, max) {
   const value = row?.[name]
@@ -31,6 +31,7 @@ export async function personalize(root, html) {
     intro: field(input, 'intro', 30),
     letter: field(input, 'letter', 2000),
     memories: [],
+    details: true,
   }
   const primary = join(root, 'photos')
   const photos = (
@@ -42,6 +43,7 @@ export async function personalize(root, html) {
     ? primary
     : join(folder, 'photos')
   const names = await readdir(photos)
+  const details = []
   for (let i = 0; i < 9; i++) {
     const files = names.filter((n) =>
       new RegExp('^0?' + (i + 1) + '[.](jpeg|jpg|jgp|png|webp)$', 'i').test(n)
@@ -49,15 +51,21 @@ export async function personalize(root, html) {
     if (files.length !== 1)
       throw new Error(`photos 需提供且只提供一张编号 0${i + 1} 的 jpg、png 或 webp 照片。`)
     // Decode, apply orientation, downsample and re-encode without any original metadata.
-    const img = await sharp(join(photos, files[0]), { limitInputPixels: 100000000 })
-      .rotate()
+    const original = sharp(join(photos, files[0]), { limitInputPixels: 100000000 }).rotate()
+    const img = await original
+      .clone()
       .resize(1600, 1600, { fit: 'inside', withoutEnlargement: true })
       .webp({ quality: 84 })
+      .toBuffer()
+    details.push(img)
+    const preview = await original
+      .resize(256, 256, { fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: 72 })
       .toBuffer()
     content.memories.push({
       when: field(input.memories[i], 'when', 22),
       words: field(input.memories[i], 'words', 100),
-      src: 'data:image/webp;base64,' + img.toString('base64'),
+      src: 'data:image/webp;base64,' + preview.toString('base64'),
     })
   }
   const { key, payload } = await seal(content)
@@ -66,11 +74,19 @@ export async function personalize(root, html) {
   const keyText = '#' + Buffer.from(key).toString('hex')
   await writeFile(join(folder, 'link-' + id + '.txt'), keyText + '\n', { flag: 'wx', mode: 0o600 })
   await writeFile(join(root, 'dist', file), payload)
+  const photoKey = await crypto.subtle.importKey('raw', key, 'AES-GCM', false, ['encrypt'])
+  for (const [i, img] of details.entries()) {
+    const name = `photo-${id}-${i + 1}.bin`
+    await writeFile(join(root, 'dist', name), await encrypt(img, photoKey, name))
+  }
   await writeFile(
     join(root, 'dist', 'index.html'),
     html
       .replace(/<template id="samples">[\s\S]*?<\/template>/, '')
-      .replace('<head>', `<head>\n<meta name="gift-file" content="${file}">`)
+      .replace(
+        '<head>',
+        `<head>\n<meta name="gift-file" content="${file}">\n<link rel="preload" href="./${file}" as="fetch" crossorigin>`
+      )
   )
   return id
 }

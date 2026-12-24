@@ -12,6 +12,7 @@ import { player } from './music'
 import { gifts } from './gift'
 import { demo, type Gift } from './demo'
 import { unlock } from './vault.mjs'
+import { detailLoader } from './details'
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches
@@ -31,6 +32,7 @@ let mode: Mode = 'cover',
   viewing = false,
   ready = false
 const file = document.querySelector<HTMLMetaElement>('meta[name=gift-file]')?.content
+let details: ReturnType<typeof detailLoader> | undefined
 const storage = 'xmas-seen-' + (file || 'demo')
 let seen = new Set<number>()
 try {
@@ -71,7 +73,9 @@ function reveal() {
   const i = sequence.shown
   const memory = gift.memories[i]
   const image = $<HTMLImageElement>('portrait')
-  image.src = memory.src
+  image.src = details?.get(i) ?? memory.src
+  details?.request(i)
+  if (!sequence.paused && !sequence.manual) details?.request(i + 1, true)
   image.alt = memory.when
   $('step').textContent = '0' + (i + 1) + ' / 09'
   $('line').textContent = memory.words || memory.when
@@ -102,6 +106,7 @@ function restart(quiet = sequence.reduced) {
 }
 function choose(i: number, animate = false) {
   sequence.select(i, animate)
+  if (sequence.manual) details?.request(sequence.index)
   transport()
   if (sequence.shown >= 0) reveal()
   present()
@@ -229,9 +234,16 @@ async function init() {
     const key = location.hash.slice(1)
     if (!/^[\da-f]{64}$/i.test(key)) throw Error()
     const secret = Uint8Array.from(key.match(/../g)!, (v) => parseInt(v, 16))
-    const response = await fetch('./' + file, { cache: 'no-store' })
+    const response = await fetch('./' + file)
     if (!response.ok) throw Error()
-    loadGift(await unlock(new Uint8Array(await response.arrayBuffer()), secret))
+    const data: Gift = await unlock(new Uint8Array(await response.arrayBuffer()), secret)
+    if (data.details) {
+      details = detailLoader(file, secret, (i, url) => {
+        if (sequence.shown === i) $<HTMLImageElement>('portrait').src = url
+        if (viewing && current === i) photo.src = url
+      })
+    }
+    loadGift(data)
     start.disabled = boxes.disabled = false
     start.querySelector('span')!.textContent = '拆开礼物'
   } catch {
@@ -266,6 +278,7 @@ function finishIntro() {
 }
 function openGift() {
   if (!ready || mode !== 'cover') return
+  details?.request(0)
   startMusic(true)
   if (reduced) {
     finishIntro()
@@ -328,7 +341,8 @@ function showPhoto(i: number) {
   if (!['tree', 'wall'].includes(mode)) return
   current = (i + 9) % 9
   const memory = gift.memories[current]
-  photo.src = memory.src
+  photo.src = details?.get(current) ?? memory.src
+  details?.request(current)
   photo.alt = memory.when
   $('number').textContent = '0' + (current + 1) + ' / 09'
   $('when').textContent = memory.when

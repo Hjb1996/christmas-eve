@@ -17,6 +17,7 @@ foreach ($match in [regex]::Matches($index,'(?:src|href)="\./(assets/index-[\w-]
   $files += $match.Groups[1].Value
 }
 if ($files.Count -ne 5) { throw 'Unexpected files in build.' }
+foreach ($i in 1..9) { $files += "photo-$id-$i.bin" }
 foreach ($name in $files) {
   $item = Get-Item -LiteralPath (Join-Path $dist $name)
   if ($item.LinkType -or $item.PSIsContainer) { throw 'Unexpected file type.' }

@@ -42,7 +42,7 @@ flock -n 9 || fail "已有任务正在执行。"
 work=$(mktemp -d)
 cleanup() {
   # Only the temporary files created by this invocation.
-  rm -f -- "$work/site/index.html" "$work/site"/memories-*.bin "$work/secret.key" "$work/vhost" "$work/main" "$work/old" "$work/oldsite" "$work/result"
+  rm -f -- "$work/site/index.html" "$work/site"/memories-*.bin "$work/site"/photo-*.bin "$work/secret.key" "$work/vhost" "$work/main" "$work/old" "$work/oldsite" "$work/result"
   rmdir "$work/site" "$work" 2>/dev/null || rmdir "$work" 2>/dev/null || true
 }
 trap cleanup EXIT
@@ -51,6 +51,7 @@ build_site(){
   if [[ $action == --rotate-key ]]; then opts+=(--rotate-key); fi
   tag=$("$python" scripts/prepare.py "$work/site" "${opts[@]}")
   [[ $tag =~ ^[a-f0-9]{16}$ ]] || fail "打包结果异常。"
+  printf '首屏加密包（文案和缩略图）%s 字节，9 张大图按需加载。\n' "$(stat -c %s "$work/site/memories-$tag.bin")"
 }
 if [[ $action == --check ]]; then
   python=/usr/bin/python3
@@ -89,7 +90,7 @@ if [[ $action != --rollback ]]; then
   root install -d -m 755 "$base" "$base/releases"
   dest=$base/releases/$tag
   root mkdir -m 755 "$dest"
-  root install -m 644 "$work/site/index.html" "$work/site/memories-$tag.bin" "$dest/"
+  root install -m 644 "$work/site/index.html" "$work/site/memories-$tag.bin" "$work/site/photo-$tag-"{1..9}.bin "$dest/"
   install -m 600 "$work/secret.key" "private/$tag.key"
 else
   [[ -f private/previous ]] || fail "还没有可以回滚的版本。"

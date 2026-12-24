@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtemp, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import sharp from 'sharp'
-import { seal, unlock } from '../src/vault.mjs'
+import { seal, unlock, unlockBytes } from '../src/vault.mjs'
 import { personalize } from './personalize.mjs'
 
 test('Authenticated encryption rejects unrelated keys and altered payloads', async () => {
@@ -32,7 +32,7 @@ test('Private build checks exactly nine slots and shields both metadata and imag
   for (let i = 1; i <= 9; i++) {
     if (i === 9) await assert.rejects(personalize(dir, html), /09/)
     await sharp({
-      create: { width: 16, height: 10, channels: 3, background: { r: i * 25, g: 11, b: 44 } },
+      create: { width: 900, height: 600, channels: 3, background: { r: i * 25, g: 11, b: 44 } },
     })
       .jpeg()
       .withMetadata()
@@ -51,4 +51,15 @@ test('Private build checks exactly nine slots and shields both metadata and imag
   const meta = await sharp(Buffer.from(decoded.memories[0].src.split(',')[1], 'base64')).metadata()
   assert.equal(meta.exif, undefined)
   assert.equal(meta.format, 'webp')
+  assert.equal(meta.width, 256)
+  assert.equal(decoded.details, true)
+  const key = Buffer.from(secret, 'hex')
+  for (let i = 1; i <= 9; i++) {
+    const name = `photo-${id}-${i}.bin`
+    const blob = await readFile(join(dir, 'dist', name))
+    const detail = await sharp(Buffer.from(await unlockBytes(blob, key, name))).metadata()
+    assert.equal(detail.width, 900)
+    assert.equal(detail.exif, undefined)
+    await assert.rejects(unlockBytes(blob, key, 'wrong-slot.bin'))
+  }
 })

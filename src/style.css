@@ -1,4 +1,8 @@
-@import '@fontsource/great-vibes/latin-400.css';
+@font-face {
+  font-family: 'Great Vibes';
+  font-display: swap;
+  src: url('@fontsource/great-vibes/files/great-vibes-latin-400-normal.woff2') format('woff2');
+}
 :root {
   color-scheme: dark;
   --moon: #ffdda9;

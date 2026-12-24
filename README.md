@@ -89,7 +89,9 @@ pnpm run build
 pnpm run preview
 ```
 
-没有 private 目录且 photos 没有照片时构建演示站点。缺省文案使用 messages.example.json。`Preview.html` 始终只含示例。真实照片会自动纠正方向，限制长边为 1600 像素，清除元数据并转成 WebP。图片与祝福一起用 AES-256-GCM 加密。私密版预览必须通过本机 HTTP 地址或线上 HTTPS 打开。
+没有 private 目录且 photos 没有照片时构建演示站点。缺省文案使用 messages.example.json。`Preview.html` 始终只含示例。真实照片会自动纠正方向，清除元数据并转成 WebP。私密版预览必须通过本机 HTTP 地址或线上 HTTPS 打开。
+
+私密版首页会预加载文案和 9 张缩略图（长边最多 256 像素）。点「拆开礼物」后，在开场动画中开始加载第一张大图，播放时提前读取下一张。大图长边最多 1600 像素，网络慢时先显示缩略图。首屏包和 9 份 `photo-<编号>-<序号>.bin` 大图分别用 AES-256-GCM 加密，部署时应整套更新。`bash deploy.sh --check` 会输出首屏加密包的实际字节数，不含首页 HTML。
 
 Windows 本地构建每次会生成一组新的文件，例如 `dist/memories-<编号>.bin` 和 `private/link-<同一编号>.txt`。将 txt 内包含 # 的整行直接接到预览服务打印的地址末尾，格式为 `http://127.0.0.1:4173/#…`。不要把 # 换成问号。重新构建会换密钥，已部署版本要保留对应的链接文件。
 

@@ -46,7 +46,10 @@ def encode(path):
         photo.info.clear()
         buf = io.BytesIO()
         photo.save(buf, format="WEBP", quality=84)
-    return "data:image/webp;base64," + base64.b64encode(buf.getvalue()).decode()
+        photo.thumbnail((256, 256), Image.Resampling.LANCZOS)
+        preview = io.BytesIO()
+        photo.save(preview, format="WEBP", quality=72)
+    return "data:image/webp;base64," + base64.b64encode(preview.getvalue()).decode(), buf.getvalue()
 
 
 def field(obj, name, limit):
@@ -67,8 +70,12 @@ def build(root, dest, rotate=False):
     if len(data.get("memories", [])) != 9:
         raise ValueError("需要九段照片说明。")
     gift["memories"] = []
+    gift["details"] = True
+    photos_webp = []
     for path, row in zip(photos, data["memories"]):
-        gift["memories"].append(dict(when=field(row, "when", 22), words=field(row, "words", 100), src=encode(path)))
+        preview, detail = encode(path)
+        photos_webp.append(detail)
+        gift["memories"].append(dict(when=field(row, "when", 22), words=field(row, "words", 100), src=preview))
 
     # Each release keeps its own secret outside the web root. A new IV is mandatory for every build.
     current = private / "current.key"
@@ -83,10 +90,16 @@ def build(root, dest, rotate=False):
     template = re.sub(r'<template id="samples">.*?</template>', '', template, flags=re.S)
     if '<head>' not in template or 'name="gift-file"' in template:
         raise ValueError("请用仓库内的公开 Preview.html 模板。")
-    html = template.replace("<head>", f'<head>\n<meta name="gift-file" content="{name}">', 1)
+    head = (f'<head>\n<meta name="gift-file" content="{name}">\n'
+            f'<link rel="preload" href="./{name}" as="fetch" crossorigin>')
+    html = template.replace("<head>", head, 1)
     dest.mkdir(mode=0o700, exist_ok=False)
     (dest / "index.html").write_text(html, encoding="utf-8")
     (dest / name).write_bytes(payload)
+    for i, detail in enumerate(photos_webp, 1):
+        filename = f"photo-{tag}-{i}.bin"
+        iv = secrets.token_bytes(12)
+        (dest / filename).write_bytes(iv + AESGCM(key).encrypt(iv, detail, filename.encode()))
     with (dest.parent / "secret.key").open("x") as out:
         out.write(key.hex() + "\n")
     print(tag)

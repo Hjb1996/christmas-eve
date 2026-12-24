@@ -1,6 +1,7 @@
 import greetings from '../messages.example.json'
 
 export type Gift = {
+  details?: boolean
   to: string
   from: string
   date: string
