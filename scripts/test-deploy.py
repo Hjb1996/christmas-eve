@@ -1,4 +1,5 @@
 """Isolated smoke test. Runs without sudo, using a temp checkout and a real caddy validate."""
+import base64
 import json
 import os
 import shutil
@@ -30,14 +31,15 @@ def state():
     tag = (folder / "private/current").read_text().strip()
     web = folder / "srv/christmas/releases" / tag
     name = f"memories-{tag}.bin"
-    details = [f"photo-{tag}-{i}.bin" for i in range(1, 10)]
-    assert sorted(p.name for p in web.iterdir()) == ["index.html", name, *details]
+    details = [f"{kind}-{tag}-{i}.bin" for kind in ("frame", "photo") for i in range(1, 10)]
+    assert sorted(p.name for p in web.iterdir()) == sorted(["index.html", name, *details])
     ciphertext = (web / name).read_bytes()
     page = (web / "index.html").read_text()
     assert token not in page and f'name="gift-file" content="{name}"' in page
     assert 'id="samples"' not in page and 'data:image/webp;base64,' not in page
     data = json.loads(AESGCM(bytes.fromhex(token)).decrypt(ciphertext[:12], ciphertext[12:], None))
-    assert data["details"] and f'href="./{name}" as="fetch"' in page
+    assert data["details"] and data["frames"] and f'href="./{name}"' not in page
+    assert f'<template id="gift-data">{base64.b64encode(ciphertext).decode()}</template>' in page
     for filename in details:
         blob = (web / filename).read_bytes()
         image = AESGCM(bytes.fromhex(token)).decrypt(blob[:12], blob[12:], filename.encode())

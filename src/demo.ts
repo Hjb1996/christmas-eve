@@ -2,6 +2,7 @@ import greetings from '../messages.example.json'
 
 export type Gift = {
   details?: boolean
+  frames?: boolean
   to: string
   from: string
   date: string

@@ -57,7 +57,6 @@ export function player(btn: HTMLButtonElement) {
     }
   }
   const playing = () => enabled && !!timer && ctx?.state === 'running'
-  const touch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0
   function render() {
     const active = playing()
     btn.setAttribute('aria-pressed', String(active))
@@ -65,7 +64,7 @@ export function player(btn: HTMLButtonElement) {
     document.querySelector('#sound-label')!.textContent = active
       ? '音乐开'
       : enabled
-        ? '播放音乐'
+        ? '音乐待播'
         : '音乐关'
   }
   function stop() {
@@ -87,12 +86,11 @@ export function player(btn: HTMLButtonElement) {
     }
     render()
   }
-  // Create the context inside a real tap on mobile. Some WebViews leave
-  // resume() pending, so also observe the actual context state.
-  async function start(fromGesture = false) {
-    btn.hidden = false
+  // Try on page startup, then retry synchronously in a tap handler if the
+  // browser left the original request pending. Manual mute always wins.
+  async function start() {
     render()
-    if (!enabled || playing() || (touch && !ctx && !fromGesture)) return
+    if (!enabled || playing()) return
     const id = ++request
     try {
       if (!ctx || ctx.state === 'closed') {
@@ -119,15 +117,13 @@ export function player(btn: HTMLButtonElement) {
     if (playing()) return stop()
     enabled = true
     render()
-    void start(true)
+    void start()
   }
-  document.addEventListener(
-    'touchend',
-    (event) => {
-      if (!btn.hidden && !btn.contains(event.target as Node) && enabled && !playing()) void start(true)
-    },
-    { passive: true }
-  )
+  function onGesture(event: Event) {
+    if (!btn.contains(event.target as Node) && enabled && !playing()) void start()
+  }
+  document.addEventListener('touchend', onGesture, { passive: true })
+  document.addEventListener('click', onGesture, { capture: true })
   const resume = () => {
     if (ctx && !document.hidden && enabled && !playing()) void start()
   }

@@ -32,7 +32,7 @@ test('Private build checks exactly nine slots and shields both metadata and imag
   for (let i = 1; i <= 9; i++) {
     if (i === 9) await assert.rejects(personalize(dir, html), /09/)
     await sharp({
-      create: { width: 900, height: 600, channels: 3, background: { r: i * 25, g: 11, b: 44 } },
+      create: { width: 1260, height: 840, channels: 3, background: { r: i * 25, g: 11, b: 44 } },
     })
       .jpeg()
       .withMetadata()
@@ -51,14 +51,23 @@ test('Private build checks exactly nine slots and shields both metadata and imag
   const meta = await sharp(Buffer.from(decoded.memories[0].src.split(',')[1], 'base64')).metadata()
   assert.equal(meta.exif, undefined)
   assert.equal(meta.format, 'webp')
-  assert.equal(meta.width, 256)
+  assert.equal(meta.width, 160)
+  assert.ok(result.includes(`<template id="gift-data">${file.toString('base64')}</template>`))
+  assert.ok(!result.includes('as="fetch"'))
+  assert.equal(decoded.frames, true)
   assert.equal(decoded.details, true)
   const key = Buffer.from(secret, 'hex')
   for (let i = 1; i <= 9; i++) {
     const name = `photo-${id}-${i}.bin`
     const blob = await readFile(join(dir, 'dist', name))
     const detail = await sharp(Buffer.from(await unlockBytes(blob, key, name))).metadata()
-    assert.equal(detail.width, 900)
+    assert.equal(detail.width, 1260)
+    const stage = `frame-${id}-${i}.bin`
+    const stageBlob = await readFile(join(dir, 'dist', stage))
+    const frame = await sharp(Buffer.from(await unlockBytes(stageBlob, key, stage))).metadata()
+    assert.equal(frame.width, 1080)
+    assert.equal(frame.exif, undefined)
+    await assert.rejects(unlockBytes(stageBlob, key, name))
     assert.equal(detail.exif, undefined)
     await assert.rejects(unlockBytes(blob, key, 'wrong-slot.bin'))
   }

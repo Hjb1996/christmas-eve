@@ -32,6 +32,7 @@ export async function personalize(root, html) {
     letter: field(input, 'letter', 2000),
     memories: [],
     details: true,
+    frames: true,
   }
   const primary = join(root, 'photos')
   const photos = (
@@ -57,10 +58,15 @@ export async function personalize(root, html) {
       .resize(1600, 1600, { fit: 'inside', withoutEnlargement: true })
       .webp({ quality: 84 })
       .toBuffer()
-    details.push(img)
+    const frame = await original
+      .clone()
+      .resize(1080, 1080, { fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: 84 })
+      .toBuffer()
+    details.push({ frame, photo: img })
     const preview = await original
-      .resize(256, 256, { fit: 'inside', withoutEnlargement: true })
-      .webp({ quality: 72 })
+      .resize(160, 160, { fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: 76 })
       .toBuffer()
     content.memories.push({
       when: field(input.memories[i], 'when', 22),
@@ -75,17 +81,20 @@ export async function personalize(root, html) {
   await writeFile(join(folder, 'link-' + id + '.txt'), keyText + '\n', { flag: 'wx', mode: 0o600 })
   await writeFile(join(root, 'dist', file), payload)
   const photoKey = await crypto.subtle.importKey('raw', key, 'AES-GCM', false, ['encrypt'])
-  for (const [i, img] of details.entries()) {
-    const name = `photo-${id}-${i + 1}.bin`
-    await writeFile(join(root, 'dist', name), await encrypt(img, photoKey, name))
+  for (const [i, images] of details.entries()) {
+    for (const [kind, img] of Object.entries(images)) {
+      const name = `${kind}-${id}-${i + 1}.bin`
+      await writeFile(join(root, 'dist', name), await encrypt(img, photoKey, name))
+    }
   }
   await writeFile(
     join(root, 'dist', 'index.html'),
     html
       .replace(/<template id="samples">[\s\S]*?<\/template>/, '')
+      .replace('<head>', `<head>\n<meta name="gift-file" content="${file}">`)
       .replace(
-        '<head>',
-        `<head>\n<meta name="gift-file" content="${file}">\n<link rel="preload" href="./${file}" as="fetch" crossorigin>`
+        '</body>',
+        `<template id="gift-data">${Buffer.from(payload).toString('base64')}</template></body>`
       )
   )
   return id

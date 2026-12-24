@@ -13,6 +13,7 @@ import { gifts } from './gift'
 import { demo, type Gift } from './demo'
 import { unlock } from './vault.mjs'
 import { detailLoader } from './details'
+import { downloadBytes } from './transfer.mjs'
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches
@@ -20,7 +21,6 @@ const mobile = matchMedia('(pointer: coarse), (max-width: 760px)').matches
 const sky = night($('night'), $('snow'))
 const tree = makeTree($('tree')),
   v = tree.state
-const startMusic = player($('sound'))
 const album = $<HTMLDialogElement>('viewer'),
   photo = $<HTMLImageElement>('photo')
 const boxes = $<HTMLButtonElement>('boxes'),
@@ -236,7 +236,10 @@ function loadGift(data: Gift) {
   ending.load(balls)
   update()
   ready = true
-  startMusic()
+}
+function embeddedGift() {
+  const encoded = $<HTMLTemplateElement>('gift-data')?.content.textContent?.trim()
+  return encoded ? Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0)) : undefined
 }
 async function init() {
   if (!file) {
@@ -254,8 +257,6 @@ async function init() {
     return
   }
   let failure = '链接不完整，请复制包含 # 和后面内容的整条链接打开。'
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 18000)
   try {
     start.disabled = boxes.disabled = true
     start.querySelector('span')!.textContent = '星光加载中…'
@@ -264,15 +265,13 @@ async function init() {
     failure = '当前浏览器不支持解密，请用手机系统浏览器打开完整链接。'
     if (!window.crypto?.subtle) throw Error()
     const secret = Uint8Array.from(key.match(/../g)!, (v) => parseInt(v, 16))
-    failure = '首屏数据下载失败，请换个网络后重试。'
-    const response = await fetch('./' + file, { signal: controller.signal })
-    if (!response.ok) throw Error()
-    const bytes = new Uint8Array(await response.arrayBuffer())
+    failure = '首屏数据不完整，请重新加载。'
+    const bytes = embeddedGift() ?? (await downloadBytes(file))
     failure = '无法解密这份礼物，请使用最新的完整分享链接。'
     const data: Gift = await unlock(bytes, secret)
     failure = '页面初始化失败，请在手机系统浏览器中打开。'
     if (data.details) {
-      details = detailLoader(file, secret, detailChanged)
+      details = detailLoader(file, secret, detailChanged, data.frames)
       details.request(0)
     }
     loadGift(data)
@@ -284,8 +283,6 @@ async function init() {
     start.querySelector('span')!.textContent = '重新加载'
     start.onclick = () => location.reload()
     $('warning').textContent = failure
-  } finally {
-    clearTimeout(timer)
   }
 }
 function update() {
@@ -317,7 +314,6 @@ function finishIntro() {
 function openGift() {
   if (!ready || mode !== 'cover') return
   details?.warm()
-  startMusic(true)
   if (reduced) {
     finishIntro()
     return
@@ -389,7 +385,7 @@ function showPhoto(i: number) {
   if (!['tree', 'wall'].includes(mode)) return
   current = (i + 9) % 9
   const memory = gift.memories[current]
-  details?.request(current)
+  details?.request(current, true)
   renderDetail(current, photo, $('photo-status'))
   $('number').textContent = '0' + (current + 1) + ' / 09'
   $('when').textContent = memory.when
@@ -570,13 +566,15 @@ if (file && new URLSearchParams(location.search).get('speed') === '1') {
   void measureLoad(file)
 } else {
   arrival.remove()
+  const startMusic = player($('sound'))
+  void startMusic()
   // Opening the complete link over an already open bare URL only changes the fragment.
   if (file) window.addEventListener('hashchange', () => location.reload())
   void init()
   requestAnimationFrame(animate)
 }
 
-// A link without the private fragment can measure the same two startup transfers.
+// A link without the private fragment measures startup without opening the gift.
 // Do not decrypt, load large photos, print URLs or send measurements anywhere.
 async function measureLoad(name: string) {
   const startup = performance.now()
@@ -592,12 +590,9 @@ async function measureLoad(name: string) {
   }
   arrival.textContent = lines.join('\n') + '\n正在测量首屏包…'
   try {
-    const url = new URL(name, location.href).href
-    const response = await fetch(url)
-    if (!response.ok) throw Error()
-    await response.arrayBuffer()
-    const entry = performance.getEntriesByName(url)[0]
-    if (entry) lines.push('首屏包请求（与首页并行）  ' + seconds(entry.duration))
+    const embedded = embeddedGift()
+    if (embedded) lines.push('首屏数据已内嵌，无额外请求')
+    else await downloadBytes(name)
     lines.push('启动和首屏数据就绪  ' + seconds(performance.now()))
   } catch {
     lines.push('首屏包下载失败')

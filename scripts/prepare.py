@@ -46,10 +46,14 @@ def encode(path):
         photo.info.clear()
         buf = io.BytesIO()
         photo.save(buf, format="WEBP", quality=84)
-        photo.thumbnail((256, 256), Image.Resampling.LANCZOS)
+        photo.thumbnail((1080, 1080), Image.Resampling.LANCZOS)
+        frame = io.BytesIO()
+        photo.save(frame, format="WEBP", quality=84)
+        photo.thumbnail((160, 160), Image.Resampling.LANCZOS)
         preview = io.BytesIO()
-        photo.save(preview, format="WEBP", quality=72)
-    return "data:image/webp;base64," + base64.b64encode(preview.getvalue()).decode(), buf.getvalue()
+        photo.save(preview, format="WEBP", quality=76)
+    thumb = "data:image/webp;base64," + base64.b64encode(preview.getvalue()).decode()
+    return thumb, frame.getvalue(), buf.getvalue()
 
 
 def field(obj, name, limit):
@@ -71,10 +75,11 @@ def build(root, dest, rotate=False):
         raise ValueError("需要九段照片说明。")
     gift["memories"] = []
     gift["details"] = True
+    gift["frames"] = True
     photos_webp = []
     for path, row in zip(photos, data["memories"]):
-        preview, detail = encode(path)
-        photos_webp.append(detail)
+        preview, frame, detail = encode(path)
+        photos_webp.append((frame, detail))
         gift["memories"].append(dict(when=field(row, "when", 22), words=field(row, "words", 100), src=preview))
 
     # Each release keeps its own secret outside the web root. A new IV is mandatory for every build.
@@ -90,16 +95,17 @@ def build(root, dest, rotate=False):
     template = re.sub(r'<template id="samples">.*?</template>', '', template, flags=re.S)
     if '<head>' not in template or 'name="gift-file"' in template:
         raise ValueError("请用仓库内的公开 Preview.html 模板。")
-    head = (f'<head>\n<meta name="gift-file" content="{name}">\n'
-            f'<link rel="preload" href="./{name}" as="fetch" crossorigin>')
-    html = template.replace("<head>", head, 1)
+    html = template.replace("<head>", f'<head>\n<meta name="gift-file" content="{name}">', 1)
+    encoded = base64.b64encode(payload).decode()
+    html = html.replace("</body>", f'<template id="gift-data">{encoded}</template></body>', 1)
     dest.mkdir(mode=0o700, exist_ok=False)
     (dest / "index.html").write_text(html, encoding="utf-8")
     (dest / name).write_bytes(payload)
-    for i, detail in enumerate(photos_webp, 1):
-        filename = f"photo-{tag}-{i}.bin"
-        iv = secrets.token_bytes(12)
-        (dest / filename).write_bytes(iv + AESGCM(key).encrypt(iv, detail, filename.encode()))
+    for i, (frame, detail) in enumerate(photos_webp, 1):
+        for kind, image in (("frame", frame), ("photo", detail)):
+            filename = f"{kind}-{tag}-{i}.bin"
+            iv = secrets.token_bytes(12)
+            (dest / filename).write_bytes(iv + AESGCM(key).encrypt(iv, image, filename.encode()))
     with (dest.parent / "secret.key").open("x") as out:
         out.write(key.hex() + "\n")
     print(tag)
